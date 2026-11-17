@@ -16,8 +16,8 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "6F46B656309E288600674987"
-               BuildableName = "Galaxy Explorer.app"
-               ReferencedContainer = "container:Galaxy Explorer.xcodeproj">
+               BuildableName = "Astron.app"
+               ReferencedContainer = "container:Astron.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -45,8 +45,8 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "6F46B656309E288600674987"
-            BuildableName = "Galaxy Explorer.app"
-            ReferencedContainer = "container:Galaxy Explorer.xcodeproj">
+            BuildableName = "Astron.app"
+            ReferencedContainer = "container:Astron.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -61,8 +61,8 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "6F46B656309E288600674987"
-            BuildableName = "Galaxy Explorer.app"
-            ReferencedContainer = "container:Galaxy Explorer.xcodeproj">
+            BuildableName = "Astron.app"
+            ReferencedContainer = "container:Astron.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

@@ -35,7 +35,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		6F46B657309E288600674987 /* Galaxy Explorer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Galaxy Explorer.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		6F46B657309E288600674987 /* Astron.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Astron.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6F46B66F309E386900674987 /* GalaxyWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GalaxyWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		6F46B671309E386900674987 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		6F46B673309E386900674987 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
@@ -52,9 +52,9 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		6F46B659309E288600674987 /* Galaxy Explorer */ = {
+		6F46B659309E288600674987 /* Astron */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = "Galaxy Explorer";
+			path = Astron;
 			sourceTree = "<group>";
 		};
 		6F46B675309E386900674987 /* GalaxyWidgets */ = {
@@ -86,7 +86,7 @@
 		6F46B64E309E288600674987 = {
 			isa = PBXGroup;
 			children = (
-				6F46B659309E288600674987 /* Galaxy Explorer */,
+				6F46B659309E288600674987 /* Astron */,
 				6F46B675309E386900674987 /* GalaxyWidgets */,
 				6F46B670309E386900674987 /* Frameworks */,
 				6F46B658309E288600674987 /* Products */,
@@ -96,7 +96,7 @@
 		6F46B658309E288600674987 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				6F46B657309E288600674987 /* Galaxy Explorer.app */,
+				6F46B657309E288600674987 /* Astron.app */,
 				6F46B66F309E386900674987 /* GalaxyWidgetsExtension.appex */,
 			);
 			name = Products;
@@ -114,9 +114,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		6F46B656309E288600674987 /* Galaxy Explorer */ = {
+		6F46B656309E288600674987 /* Astron */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 6F46B662309E288700674987 /* Build configuration list for PBXNativeTarget "Galaxy Explorer" */;
+			buildConfigurationList = 6F46B662309E288700674987 /* Build configuration list for PBXNativeTarget "Astron" */;
 			buildPhases = (
 				6F46B653309E288600674987 /* Sources */,
 				6F46B654309E288600674987 /* Frameworks */,
@@ -129,11 +129,11 @@
 				6F46B67E309E386A00674987 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				6F46B659309E288600674987 /* Galaxy Explorer */,
+				6F46B659309E288600674987 /* Astron */,
 			);
-			name = "Galaxy Explorer";
+			name = Astron;
 			productName = "Galaxy Explorer";
-			productReference = 6F46B657309E288600674987 /* Galaxy Explorer.app */;
+			productReference = 6F46B657309E288600674987 /* Astron.app */;
 			productType = "com.apple.product-type.application";
 		};
 		6F46B66E309E386900674987 /* GalaxyWidgetsExtension */ = {
@@ -172,7 +172,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 6F46B652309E288600674987 /* Build configuration list for PBXProject "Galaxy Explorer" */;
+			buildConfigurationList = 6F46B652309E288600674987 /* Build configuration list for PBXProject "Astron" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -186,7 +186,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				6F46B656309E288600674987 /* Galaxy Explorer */,
+				6F46B656309E288600674987 /* Astron */,
 				6F46B66E309E386900674987 /* GalaxyWidgetsExtension */,
 			);
 		};
@@ -227,7 +227,7 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		6F46B660309E288700674987 /* Debug configuration for PBXProject "Galaxy Explorer" */ = {
+		6F46B660309E288700674987 /* Debug configuration for PBXProject "Astron" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -291,7 +291,7 @@
 			};
 			name = Debug;
 		};
-		6F46B661309E288700674987 /* Release configuration for PBXProject "Galaxy Explorer" */ = {
+		6F46B661309E288700674987 /* Release configuration for PBXProject "Astron" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -348,7 +348,7 @@
 			};
 			name = Release;
 		};
-		6F46B663309E288700674987 /* Debug configuration for PBXNativeTarget "Galaxy Explorer" */ = {
+		6F46B663309E288700674987 /* Debug configuration for PBXNativeTarget "Astron" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -381,7 +381,7 @@
 			};
 			name = Debug;
 		};
-		6F46B664309E288700674987 /* Release configuration for PBXNativeTarget "Galaxy Explorer" */ = {
+		6F46B664309E288700674987 /* Release configuration for PBXNativeTarget "Astron" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -477,19 +477,19 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		6F46B652309E288600674987 /* Build configuration list for PBXProject "Galaxy Explorer" */ = {
+		6F46B652309E288600674987 /* Build configuration list for PBXProject "Astron" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				6F46B660309E288700674987 /* Debug configuration for PBXProject "Galaxy Explorer" */,
-				6F46B661309E288700674987 /* Release configuration for PBXProject "Galaxy Explorer" */,
+				6F46B660309E288700674987 /* Debug configuration for PBXProject "Astron" */,
+				6F46B661309E288700674987 /* Release configuration for PBXProject "Astron" */,
 			);
 			defaultConfigurationName = Release;
 		};
-		6F46B662309E288700674987 /* Build configuration list for PBXNativeTarget "Galaxy Explorer" */ = {
+		6F46B662309E288700674987 /* Build configuration list for PBXNativeTarget "Astron" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				6F46B663309E288700674987 /* Debug configuration for PBXNativeTarget "Galaxy Explorer" */,
-				6F46B664309E288700674987 /* Release configuration for PBXNativeTarget "Galaxy Explorer" */,
+				6F46B663309E288700674987 /* Debug configuration for PBXNativeTarget "Astron" */,
+				6F46B664309E288700674987 /* Release configuration for PBXNativeTarget "Astron" */,
 			);
 			defaultConfigurationName = Release;
 		};
