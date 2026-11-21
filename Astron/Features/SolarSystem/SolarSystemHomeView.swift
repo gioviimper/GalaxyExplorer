@@ -54,6 +54,13 @@ struct SolarSystemHomeView: View {
                         } label: {
                             Label("Notifications", systemImage: "bell")
                         }
+                        
+                        Divider()
+                        NavigationLink {                                   // ← new
+                            SkyFeatureView()
+                        } label: {
+                            Label("Sky Map", systemImage: "moon.stars")
+                        }
                         Divider()
                         Toggle("Haptic feedback", isOn: $hapticsEnabled)
                     } label: {
