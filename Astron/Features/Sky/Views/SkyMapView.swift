@@ -38,12 +38,15 @@ struct SkyMapView: View {
 
     @StateObject private var motion = MotionManager()
     @State private var followPhone = false
+    @State private var selectedStar: SkyStarSelection?
     @State private var timeOffsetHours: Double = 0
     @State private var centerAz: Double = 0                 // radians
     @State private var centerAlt: Double = 45 * .pi / 180   // radians
     @State private var fovDeg: Double = 90
     @State private var baseFov: Double = 90
     @State private var lastDrag: CGSize = .zero
+    @ScaledMetric(relativeTo: .body)
+    private var controlsHeight: CGFloat = 190
 
     // Loaded once, not on every redraw.
     private static let allStars: [SkyStar] = CatalogLoader.loadStars()
@@ -52,12 +55,18 @@ struct SkyMapView: View {
         VStack(spacing: 0) {
             TimelineView(.periodic(from: .now, by: 1.0)) { timeline in
                 let date = timeline.date.addingTimeInterval(timeOffsetHours * 3600)
-                Canvas { ctx, size in
-                    drawSky(&ctx, size: size, date: date)
+                GeometryReader { geometry in
+                    Canvas { ctx, size in
+                        drawSky(&ctx, size: size, date: date)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { point in
+                        selectStar(at: point, size: geometry.size, date: date)
+                    }
                 }
             }
             .gesture(dragGesture)
-            .gesture(zoomGesture)
+            .simultaneousGesture(zoomGesture)
 
             controls
         }
@@ -66,9 +75,15 @@ struct SkyMapView: View {
             if on { motion.start() } else { motion.stop() }
         }
         .onChange(of: motion.pointing) { _, p in
-            if followPhone { centerAz = p.x; centerAlt = p.y }
+            if followPhone && selectedStar == nil { centerAz = p.x; centerAlt = p.y }
         }
         .onDisappear { motion.stop() }
+        .sheet(item: $selectedStar) { selection in
+            SkyStarDetailSheet(selection: selection)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .preferredColorScheme(.dark)
+        }
     }
 
     // MARK: - Drawing
@@ -105,27 +120,98 @@ struct SkyMapView: View {
         }
     }
 
+    // Match the same projection, horizon and bounds as the visible sky.
+    private func selectStar(at point: CGPoint, size: CGSize, date: Date) {
+        guard selectedStar == nil, size.width > 0, size.height > 0 else { return }
+        let projection = SkyProjection(
+            centerAz: centerAz, centerAlt: centerAlt, fovDeg: fovDeg, size: size)
+        let lst = AstroCore.lst(date: date, longitudeDeg: longitudeDeg)
+        let bounds = CGRect(origin: .zero, size: size)
+        var nearest: SkyStarSelection?
+        var nearestDistance: CGFloat = 22
+        for star in Self.allStars {
+            let position = AstroCore.horizontal(
+                raDeg: star.raDeg, decDeg: star.decDeg,
+                latDeg: latitudeDeg, lstDeg: lst)
+            guard position.alt > 0,
+                let projected = projection.project(position.enu), bounds.contains(projected)
+            else { continue }
+            let distance = hypot(projected.x - point.x, projected.y - point.y)
+            guard distance <= nearestDistance else { continue }
+            nearestDistance = distance
+            nearest = SkyStarSelection(star: star, position: position, date: date)
+        }
+        selectedStar = nearest
+    }
+
     // MARK: - Controls
 
     private var controls: some View {
-        VStack(spacing: 8) {
-            HStack {
-                Text(timeOffsetHours == 0 ? "Live" : String(format: "%+.1f h", timeOffsetHours))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .frame(width: 64, alignment: .leading)
-                Slider(value: $timeOffsetHours, in: -12...12)
-                Button("Now") { timeOffsetHours = 0 }
-                    .font(.caption)
-            }
-            Toggle("Follow phone", isOn: $followPhone)
-                .font(.callout)
-        }
-        .padding()
-        .background(.black)
-        .tint(.orange)
-    }
+        List {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Time")
+                            .font(.subheadline)
 
+                        Text(
+                            timeOffsetHours == 0
+                            ? "Live"
+                            : String(
+                                format: "%+.1f hours from now",
+                                timeOffsetHours
+                            )
+                        )
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                    }
+
+                    Spacer(minLength: 12)
+
+                    Button("Now") {
+                        timeOffsetHours = 0
+                    }
+                    .buttonStyle(.bordered)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .accessibilityLabel("Reset to current time")
+                }
+
+                Slider(
+                    value: $timeOffsetHours,
+                    in: -12...12,
+                    step: 0.5
+                ) {
+                    Text("Time offset")
+                }
+                .accessibilityValue(
+                    timeOffsetHours == 0
+                    ? "Current time"
+                    : String(
+                        format: "%+.1f hours from now",
+                        timeOffsetHours
+                    )
+                )
+                .accessibilityHint(
+                    "Adjusts the sky view up to twelve hours backward or forward."
+                )
+            }
+            .listRowBackground(Color.clear)
+
+            Toggle("Follow iPhone", isOn: $followPhone)
+                .toggleStyle(.switch)
+                .accessibilityHint(
+                    "Moves the sky map as you point your iPhone."
+                )
+                .listRowBackground(Color.clear)
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .frame(height: controlsHeight)
+        .background(.background.secondary)
+        .tint(.orange)
+        .environment(\.colorScheme, .dark)
+    }
     // MARK: - Gestures
 
     private var dragGesture: some Gesture {

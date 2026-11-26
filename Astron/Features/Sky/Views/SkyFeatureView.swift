@@ -9,7 +9,7 @@ struct SkyFeatureView: View {
         SkyMapView(latitudeDeg: location.latitude,
                    longitudeDeg: location.longitude)
             .background(Color.black)
-            .navigationTitle("Sky")
+            .navigationTitle("Sky Map")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
     }

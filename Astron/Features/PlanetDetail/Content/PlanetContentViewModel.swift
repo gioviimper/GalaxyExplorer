@@ -44,7 +44,7 @@ final class PlanetContentViewModel: ObservableObject {
         nextIndex = (nextIndex + min(pool.count, PlanetCardContent.slotCount)) % pool.count
     }
 
-    func load(for planet: Planet, force: Bool = false) async {
+    func load(for planet: Planet) async {
         let generation = UUID()
         self.generation = generation
         let query = PlanetContentQuery(
@@ -59,12 +59,8 @@ final class PlanetContentViewModel: ObservableObject {
         }
         isLoading = true
         status = nil
-        if let cached = await service.cached(for: query) {
-            guard !Task.isCancelled, self.generation == generation else { return }
-            accept(cached)
-        }
         do {
-            let snapshot = try await service.refreshIfNeeded(for: query, force: force)
+            let snapshot = try await service.refreshIfNeeded(for: query)
             guard !Task.isCancelled, self.generation == generation else { return }
             accept(snapshot)
             isLoading = false
@@ -73,7 +69,7 @@ final class PlanetContentViewModel: ObservableObject {
             isLoading = false
             status =
                 cards.contains(where: { $0.title != nil })
-                ? "Showing saved NASA content. The latest update is unavailable."
+                ? "NASA could not refresh this content. Please try again."
                 : "NASA content is unavailable. You can still explore the planet."
         }
     }
