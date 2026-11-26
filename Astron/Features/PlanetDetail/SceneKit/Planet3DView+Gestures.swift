@@ -25,6 +25,7 @@ extension Planet3DView.Coordinator {
     @objc func handlePan(_ gesture: UIPanGestureRecognizer) {
         if gesture.state == .began {
             stopInertia()
+            rotationTravel = 0
             surfaceTravel = 0
             lastSurfacePulse = 0
             if let view = scnView, let planet = planetNode {
@@ -46,6 +47,7 @@ extension Planet3DView.Coordinator {
             return
         }
         let translation = gesture.translation(in: gesture.view)
+        rotationTravel += Float(hypot(translation.x, translation.y)) * 0.005
         rotatePlanet(
             horizontal: Float(translation.x) * 0.005,
             vertical: Float(translation.y) * 0.005)
@@ -54,6 +56,11 @@ extension Planet3DView.Coordinator {
         }
         gesture.setTranslation(.zero, in: gesture.view)
         if gesture.state == .ended {
+            // One content change per deliberate drag, never for taps or inertia.
+            if rotationTravel >= 0.45, parent.isInteractionEnabled {
+                parent.onRotationCompleted?()
+            }
+            rotationTravel = 0
             // Direct manipulation remains available; automatic spinning stops for reduced motion.
             if UIAccessibility.isReduceMotionEnabled || UIAccessibility.isVoiceOverRunning {
                 isDraggingSurface = false

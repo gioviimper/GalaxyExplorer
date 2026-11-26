@@ -82,6 +82,10 @@ struct PlanetDetailView: View {
                     information = selected
                     cardPresentationTask = nil
                 }
+            },
+            onRotationCompleted: {
+                guard information == nil, cardPresentationTask == nil else { return }
+                content.showNextCards()
             }
         )
         // A different planet gets fresh card IDs, camera state and sensor ownership.

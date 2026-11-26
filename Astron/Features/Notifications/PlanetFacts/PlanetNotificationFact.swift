@@ -3,30 +3,26 @@ import Foundation
 struct PlanetNotificationFact {
     let planet: Planet
     let text: String
-    // Short editorial facts used only by opt-in planet reminders.
-    // Source: https://science.nasa.gov/solar-system/planets/
-    static let all: [PlanetNotificationFact] = [
-        .init(
-            planet: .mercury, text: "Mercury is the smallest planet in our solar system. Take a closer look."),
-        .init(
-            planet: .venus,
-            text: "Venus is the hottest planet in our solar system, even though Mercury is closer to the Sun."
-        ),
-        .init(
-            planet: .earth,
-            text: "Earth is the only planet where we have found life so far. Explore our home from space."),
-        .init(planet: .mars, text: "Mars is home to Olympus Mons, the largest volcano in our solar system."),
-        .init(
-            planet: .jupiter,
-            text: "Jupiter is the largest planet in our solar system. Explore the gas giant."),
-        .init(
-            planet: .saturn,
-            text: "Saturn is not the only planet with rings. Jupiter, Uranus and Neptune have rings too."),
-        .init(planet: .uranus, text: "Uranus rotates on its side. Explore this unusually tilted ice giant."),
-        .init(
-            planet: .neptune,
-            text:
-                "Neptune is the most distant planet from the Sun. Travel to the edge of the planetary family."
-        ),
-    ]
+    var title: String { "A little discovery · \(planet.name) ✨" }
+
+    // Use the same reference values as PlanetFactsView, interleaving bodies
+    // before repeating a topic. Updating the catalog also updates reminders.
+    static let all: [PlanetNotificationFact] = (0..<3).flatMap { topic in
+        Planet.all.map { planet in
+            let text: String
+    var title: String { "A little discovery · \(planet.name) ✨" }
+            switch topic {
+            case 0:
+                text = "The pull of \(planet.name) 🪐 Its reference gravity is \(planet.gravity). Discover more with Astron."
+            case 1:
+                let label = planet.kind == .star ? "surface temperature" : "average temperature"
+                let context = ["jupiter", "saturn", "uranus", "neptune"].contains(planet.id)
+                    ? " Atmospheric reference value." : ""
+                text = "A journey to \(planet.name) ✨ Its \(label) is \(planet.temperature).\(context) Take a closer look in Astron."
+            default:
+                text = "\(planet.name), up close 🪐 \(planet.composition). Open Astron, rotate this world and discover its NASA images."
+            }
+            return PlanetNotificationFact(planet: planet, text: text)
+        }
+    }
 }

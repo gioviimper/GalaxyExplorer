@@ -19,8 +19,11 @@ actor NASAPlanetContentService {
     func cached(for query: PlanetContentQuery) -> PlanetContentSnapshot? {
         guard let url = cacheURL(for: query.planetID), let data = try? Data(contentsOf: url),
             let snapshot = try? JSONDecoder().decode(PlanetContentSnapshot.self, from: data),
-            snapshot.version == 1, snapshot.planetID == query.planetID,
-            snapshot.cards.map(\.id) == PlanetCardContent.emptySlots(for: query.planetID).map(\.id)
+            [1, 2].contains(snapshot.version), snapshot.planetID == query.planetID,
+            !snapshot.cards.isEmpty, snapshot.cards.count <= 60,
+            snapshot.cards.enumerated().allSatisfy({ index, card in
+                card.id == String(format: "%@-card-%02d", query.planetID, index + 1)
+            })
         else { return nil }
         return snapshot
     }
@@ -30,7 +33,7 @@ actor NASAPlanetContentService {
     {
         if !force, let cached = cached(for: query) {
             let age = Date.now.timeIntervalSince(cached.fetchedAt)
-            if age >= 0 && age < maxAge { return cached }
+            if cached.version == 2, age >= 0 && age < maxAge { return cached }
         }
         if let running = inFlight[query.planetID] { return try await running.value }
         let task = Task { try await fetch(query) }
@@ -56,7 +59,7 @@ actor NASAPlanetContentService {
         let cards = try NASAPlanetContentMapper.cards(from: data, planetID: query.planetID)
         guard cards.contains(where: { $0.nasaID != nil }) else { throw URLError(.zeroByteResource) }
         let snapshot = PlanetContentSnapshot(
-            version: 1, planetID: query.planetID, fetchedAt: .now, cards: cards)
+            version: 2, planetID: query.planetID, fetchedAt: .now, cards: cards)
         // A full disk must not prevent newly fetched content from being displayed.
         if let data = try? JSONEncoder().encode(snapshot) {
             try? FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)

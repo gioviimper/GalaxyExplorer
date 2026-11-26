@@ -27,11 +27,10 @@ nonisolated enum NASAPlanetContentMapper {
                 summary: clip(description, limit: 90), detail: description.isEmpty ? nil : description,
                 imageURL: preview.flatMap { trustedImageURL($0.href) }, sourceURL: source.url, credit: credit)
         }
-        return PlanetCardContent.emptySlots(for: planetID).enumerated().map { index, slot in
-            guard items.indices.contains(index) else { return slot }
-            let item = items[index]
-            return PlanetCardContent(
-                id: slot.id, nasaID: item.nasaID, title: item.title,
+        // Keep the full result pool; only 14 stable scene slots are visible at once.
+        return items.enumerated().map { index, item in
+            PlanetCardContent(
+                id: String(format: "%@-card-%02d", planetID, index + 1), nasaID: item.nasaID, title: item.title,
                 summary: item.summary, detail: item.detail, imageURL: item.imageURL,
                 sourceURL: item.sourceURL, credit: item.credit)
         }

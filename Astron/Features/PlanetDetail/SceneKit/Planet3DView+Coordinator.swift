@@ -56,6 +56,7 @@ extension Planet3DView {
 
         var displayLink: CADisplayLink?
         var angularVelocity = CGPoint.zero
+        var rotationTravel: Float = 0
         var lastFrameTimestamp: CFTimeInterval?
 
         // CADisplayLink retains its target; a weak proxy avoids a retain cycle.

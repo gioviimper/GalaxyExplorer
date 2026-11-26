@@ -13,6 +13,7 @@ struct Planet3DView: UIViewRepresentable {
     var request: PlanetViewRequest? = nil
     var onCardSelected: ((PlanetInformation) -> Void)? = nil
     var onSurfaceTapped: ((CGPoint) -> Void)? = nil
+    var onRotationCompleted: (() -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 

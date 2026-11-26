@@ -40,7 +40,7 @@ final class PlanetFactNotificationScheduler {
                 else { continue }
                 let fact = PlanetNotificationFact.all[(day / interval) % PlanetNotificationFact.all.count]
                 let content = UNMutableNotificationContent()
-                content.title = "Explore \(fact.planet.name)"
+                content.title = fact.title
                 content.body = fact.text
                 content.sound = .default
                 content.threadIdentifier = "planet-facts"
