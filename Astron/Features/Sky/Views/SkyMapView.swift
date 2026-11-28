@@ -52,23 +52,14 @@ struct SkyMapView: View {
     private static let allStars: [SkyStar] = CatalogLoader.loadStars()
 
     var body: some View {
-        VStack(spacing: 0) {
-            TimelineView(.periodic(from: .now, by: 1.0)) { timeline in
-                let date = timeline.date.addingTimeInterval(timeOffsetHours * 3600)
-                GeometryReader { geometry in
-                    Canvas { ctx, size in
-                        drawSky(&ctx, size: size, date: date)
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture { point in
-                        selectStar(at: point, size: geometry.size, date: date)
-                    }
-                }
+        GeometryReader { container in
+            VStack(spacing: 0) {
+                skyCanvas
+                    .clipped()
+                controls
+                    .frame(height: min(controlsHeight, container.size.height * 0.45))
+                    .background(.background.secondary)
             }
-            .gesture(dragGesture)
-            .simultaneousGesture(zoomGesture)
-
-            controls
         }
         .background(Color.black)
         .onChange(of: followPhone) { _, on in
@@ -80,10 +71,25 @@ struct SkyMapView: View {
         .onDisappear { motion.stop() }
         .sheet(item: $selectedStar) { selection in
             SkyStarDetailSheet(selection: selection)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
                 .preferredColorScheme(.dark)
         }
+    }
+
+    private var skyCanvas: some View {
+        TimelineView(.periodic(from: .now, by: 1.0)) { timeline in
+            let date = timeline.date.addingTimeInterval(timeOffsetHours * 3600)
+            GeometryReader { geometry in
+                Canvas { ctx, size in
+                    drawSky(&ctx, size: size, date: date)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { point in
+                    selectStar(at: point, size: geometry.size, date: date)
+                }
+            }
+        }
+        .gesture(dragGesture)
+        .simultaneousGesture(zoomGesture)
     }
 
     // MARK: - Drawing
@@ -207,8 +213,6 @@ struct SkyMapView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .frame(height: controlsHeight)
-        .background(.background.secondary)
         .tint(.orange)
         .environment(\.colorScheme, .dark)
     }

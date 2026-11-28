@@ -19,24 +19,39 @@ struct PlanetDetailView: View {
     // Loading belongs to SwiftUI; gesture and frame callbacks never fetch NASA data.
     var body: some View {
         GeometryReader { geometry in
-            if typeSize.isAccessibilitySize {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        header
-                        planetView.frame(height: max(440, geometry.size.height * 0.65))
-                    }
-                }
-            } else if geometry.size.width > geometry.size.height {
-                HStack(spacing: 0) {
-                    ScrollView { header }
-                        .frame(width: min(320, geometry.size.width * 0.42))
-                    planetView
-                }
-            } else {
-                VStack(spacing: 0) {
+            let division = DisplayDivision(in: geometry)
+            let sideBySide = division?.isVertical
+                ?? (geometry.size.width >= 620 && !typeSize.isAccessibilitySize)
+            let spacing = division?.spacing ?? 0
+            let headerWidth: CGFloat? = sideBySide
+                ? division?.firstPaneLength ?? min(320, geometry.size.width * 0.42)
+                : nil
+            let headerHeight = sideBySide
+                ? geometry.size.height
+                : division?.firstPaneLength ?? geometry.size.height * 0.5
+            // Keep the same SceneKit view when the window changes layout.
+            let layout = sideBySide
+                ? AnyLayout(HStackLayout(spacing: spacing))
+                : AnyLayout(VStackLayout(spacing: spacing))
+
+            layout {
+                ViewThatFits(in: .vertical) {
                     header
-                    planetView
+                        .fixedSize(horizontal: false, vertical: true)
+                    ScrollView { header }
                 }
+                .frame(
+                    width: headerWidth,
+                    alignment: .leading
+                )
+                .frame(
+                    maxHeight: headerHeight,
+                    alignment: .top
+                )
+
+                .frame(height: division?.isVertical == false ? headerHeight : nil)
+
+                planetView
             }
         }
         .task(id: planet.id) { await content.load(for: planet) }

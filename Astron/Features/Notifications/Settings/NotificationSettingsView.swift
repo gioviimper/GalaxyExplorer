@@ -56,6 +56,9 @@ struct NotificationSettingsView: View {
             Section {
                 Toggle("Local sky events", isOn: Binding(get: { sky.isEnabled }, set: { sky.setEnabled($0) }))
                 if sky.isEnabled {
+                    if sky.canEnableBackgroundLocation {
+                        Button("Enable background location") { sky.enableBackgroundLocation() }
+                    }
                     Button("Use my current location") { sky.useCurrentLocation() }
                     if let message = sky.locationMessage { Text(message).foregroundStyle(.secondary) }
                     if sky.isLoading { ProgressView("Checking NASA and IMCCE…") }
@@ -66,7 +69,7 @@ struct NotificationSettingsView: View {
                 Text("Sky events")
             } footer: {
                 Text(
-                    "Enable to share an approximate location with IMCCE for visibility calculations. NASA supplies meteor dates and eclipse catalogs. No continuous tracking. Alerts arrive about one hour before a viewing opportunity; new dates are checked when you open the app."
+                    "Enable to share an approximate location with IMCCE for visibility calculations. NASA supplies meteor dates and eclipse catalogs. With Always location access, Astron updates your area after significant moves, even when you are not using it. Alerts arrive about one hour before a viewing opportunity."
                 )
             }
             if let message = service.errorMessage {

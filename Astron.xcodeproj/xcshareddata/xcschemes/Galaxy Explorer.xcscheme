@@ -17,6 +17,7 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "6F46B656309E288600674987"
                BuildableName = "Astron.app"
+               BlueprintName = "Astron"
                ReferencedContainer = "container:Astron.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -46,6 +47,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "6F46B656309E288600674987"
             BuildableName = "Astron.app"
+            BlueprintName = "Astron"
             ReferencedContainer = "container:Astron.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -62,6 +64,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "6F46B656309E288600674987"
             BuildableName = "Astron.app"
+            BlueprintName = "Astron"
             ReferencedContainer = "container:Astron.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

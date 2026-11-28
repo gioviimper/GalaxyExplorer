@@ -20,6 +20,8 @@ struct SkyStarDetailSheet: View {
     let selection: SkyStarSelection
     @Environment(\.dismiss) private var dismiss
     @StateObject private var content = StarContentViewModel()
+    @State private var detent: PresentationDetent = .medium
+    @State private var isFullScreen = false
 
     private var searchName: String {
         selection.star.name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -30,62 +32,114 @@ struct SkyStarDetailSheet: View {
     }
 
     var body: some View {
+        details(expandable: true) { dismiss() }
+            .presentationDetents([.medium, .large], selection: $detent)
+            .presentationDragIndicator(.visible)
+            .presentationContentInteraction(.resizes)
+            .presentationCompactAdaptation(.sheet)
+            .onChange(of: detent) { _, size in
+                if size == .large { isFullScreen = true }
+            }
+            .fullScreenCover(isPresented: $isFullScreen, onDismiss: { dismiss() }) {
+                details(expandable: false) { isFullScreen = false }
+                    .preferredColorScheme(.dark)
+            }
+            .task { await loadDetails() }
+    }
+
+    private func details(expandable: Bool, done: @escaping () -> Void) -> some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    nasaContent
-                    lifecycle
-                    DisclosureGroup("Sky & Catalog Details") {
-                        VStack(alignment: .leading, spacing: 12) {
-                            LabeledContent("Apparent Magnitude",
-                                value: String(format: "%.2f", selection.star.mag))
-                            Text("Lower magnitude values indicate brighter stars.")
-                                .font(.caption).foregroundStyle(.secondary)
-                            LabeledContent("Altitude",
-                                value: String(format: "%.1f°", selection.position.alt * 180 / .pi))
-                            LabeledContent("Azimuth",
-                                value: String(format: "%.1f°", selection.position.az * 180 / .pi))
-                            LabeledContent("Map Time") {
-                                Text(selection.date, format: .dateTime.month(.abbreviated).day().hour().minute())
-                            }
-                            Text("Position is calculated for the map’s location and selected time.")
-                                .font(.caption).foregroundStyle(.secondary)
-                            if let hip = selection.star.hip {
-                                LabeledContent("Hipparcos ID", value: "HIP \(hip)")
-                            }
-                            LabeledContent("Right Ascension · J2000",
-                                value: String(format: "%.2f°", selection.star.raDeg))
-                            LabeledContent("Declination · J2000",
-                                value: String(format: "%+.2f°", selection.star.decDeg))
+            GeometryReader { geometry in
+                let division = DisplayDivision(in: geometry)
+                let sideBySide = division?.isVertical ?? (geometry.size.width >= 620)
+                let spacing = division?.isVertical == true ? division?.spacing ?? 0 : 0
+                let layout = sideBySide
+                    ? AnyLayout(HStackLayout(alignment: .top, spacing: spacing))
+                    : AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
+
+                ScrollView {
+                    layout {
+                        VStack(alignment: .leading, spacing: 16) { nasaContent }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 20)
+                            .frame(width: division?.isVertical == true ? division?.firstPaneLength : nil)
+
+                        VStack(alignment: .leading, spacing: 20) {
+                            lifecycle
+                            catalogDetails
                         }
-                        .font(.subheadline)
-                        .padding(.top, 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 20)
                     }
+                    .frame(maxWidth: division == nil ? 1000 : .infinity)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 8)
+                    .padding(.bottom, 32)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .padding(.bottom, 32)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 24).onEnded { drag in
+                        let movement = drag.translation
+                        if expandable, movement.height < -44,
+                            -movement.height > abs(movement.width)
+                        {
+                            isFullScreen = true
+                        }
+                    },
+                    isEnabled: expandable
+                )
             }
             .navigationTitle(selection.displayName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if expandable {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Expand details", systemImage: "arrow.up.left.and.arrow.down.right") {
+                            isFullScreen = true
+                        }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button("Done", action: done)
                 }
             }
-            .task {
-                async let media: () = content.loadMedia(name: searchName)
-                async let science: () = content.loadScience(identifier: scienceIdentifier)
-                _ = await (media, science)
-            }
-            .refreshable {
-                async let media: () = content.loadMedia(name: searchName)
-                async let science: () = content.loadScience(identifier: scienceIdentifier)
-                _ = await (media, science)
-            }
+            .refreshable { await loadDetails() }
         }
         .tint(.orange)
+    }
+
+    private func loadDetails() async {
+        async let media: () = content.loadMedia(name: searchName)
+        async let science: () = content.loadScience(identifier: scienceIdentifier)
+        _ = await (media, science)
+    }
+
+    private var catalogDetails: some View {
+        DisclosureGroup("Sky & Catalog Details") {
+            VStack(alignment: .leading, spacing: 12) {
+                LabeledContent("Apparent Magnitude",
+                    value: String(format: "%.2f", selection.star.mag))
+                Text("Lower magnitude values indicate brighter stars.")
+                    .font(.caption).foregroundStyle(.secondary)
+                LabeledContent("Altitude",
+                    value: String(format: "%.1f°", selection.position.alt * 180 / .pi))
+                LabeledContent("Azimuth",
+                    value: String(format: "%.1f°", selection.position.az * 180 / .pi))
+                LabeledContent("Map Time") {
+                    Text(selection.date, format: .dateTime.month(.abbreviated).day().hour().minute())
+                }
+                Text("Position is calculated for the map’s location and selected time.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if let hip = selection.star.hip {
+                    LabeledContent("Hipparcos ID", value: "HIP \(hip)")
+                }
+                LabeledContent("Right Ascension · J2000",
+                    value: String(format: "%.2f°", selection.star.raDeg))
+                LabeledContent("Declination · J2000",
+                    value: String(format: "%+.2f°", selection.star.decDeg))
+            }
+            .font(.subheadline)
+            .padding(.top, 12)
+        }
     }
 
     @ViewBuilder private var nasaContent: some View {
