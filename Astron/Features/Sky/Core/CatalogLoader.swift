@@ -5,7 +5,7 @@ import Foundation
 enum CatalogLoader {
     static func loadStars() -> [SkyStar] {
         guard let url = Bundle.main.url(forResource: "stars", withExtension: "csv"),
-              let text = try? String(contentsOf: url, encoding: .utf8)
+            let text = try? String(contentsOf: url, encoding: .utf8)
         else { return SampleCatalog.stars }
 
         var result: [SkyStar] = []
@@ -14,11 +14,14 @@ enum CatalogLoader {
         for line in text.split(whereSeparator: \.isNewline).dropFirst() {
             let c = line.split(separator: ",", omittingEmptySubsequences: false)
             guard c.count == 5,
-                  let ra  = Double(c[2]),
-                  let dec = Double(c[3]),
-                  let mag = Double(c[4]) else { continue }
-            result.append(SkyStar(name: String(c[1]), raDeg: ra, decDeg: dec,
-                                  mag: mag, hip: Int(c[0])))
+                let ra = Double(c[2]),
+                let dec = Double(c[3]),
+                let mag = Double(c[4])
+            else { continue }
+            result.append(
+                SkyStar(
+                    name: String(c[1]), raDeg: ra, decDeg: dec,
+                    mag: mag, hip: Int(c[0])))
         }
         return result.isEmpty ? SampleCatalog.stars : result
     }

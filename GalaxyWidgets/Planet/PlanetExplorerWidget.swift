@@ -2,7 +2,6 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-// I register the supported Home sizes here and leave layout in its own file.
 struct PlanetExplorerWidget: Widget {
     // Keep the installed WidgetKit identity stable across source renames.
     let kind = "MarsWidgets"
@@ -14,7 +13,7 @@ struct PlanetExplorerWidget: Widget {
         }
         .configurationDisplayName("Planet Explorer")
         .description(
-            "Choose any of the eight planets and see its reference facts. Tap to open Galaxy Explorer."
+            "Choose any of the eight planets and see its reference facts. Tap to open Astron."
         )
         .supportedFamilies([.systemSmall, .systemMedium])
     }

@@ -1,5 +1,6 @@
 import Foundation
 
+/// Serialize validated geographic coordinates using a locale-independent decimal separator.
 struct SkyObserver: Codable, Equatable {
     let latitude: Double
     let longitude: Double

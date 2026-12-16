@@ -1,6 +1,6 @@
 import UIKit
 
-// I tint the native cards while retaining opaque system surfaces and readable label colors.
+// Blend the planet tint with system surfaces while preserving readable labels.
 extension Planet {
     var cardAccent: UIColor {
         let hex = cardTintHex ?? fallbackColorHex

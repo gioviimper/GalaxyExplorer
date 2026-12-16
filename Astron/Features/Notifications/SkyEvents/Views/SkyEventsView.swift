@@ -1,8 +1,11 @@
 import SwiftUI
 
 struct SkyEventsView: View {
-    @ObservedObject private var service = LocalSkyEventService.shared
+    private let service = LocalSkyEventService.shared
     var body: some View {
+        // Use the same cutoff for the empty state and the rows.
+        let now = Date.now
+        let upcoming = service.events.filter { $0.startsAt > now }
         List {
             Section {
                 Text(
@@ -18,11 +21,11 @@ struct SkyEventsView: View {
                     .disabled(service.isLoading || !service.isEnabled)
             }
             Section("Upcoming near your saved location") {
-                if service.events.filter({ $0.startsAt > .now }).isEmpty && !service.isLoading {
+                if upcoming.isEmpty && !service.isLoading {
                     Text("No upcoming events have been verified for this area yet.").foregroundStyle(
                         .secondary)
                 }
-                ForEach(service.events.filter { $0.startsAt > .now }) { event in
+                ForEach(upcoming) { event in
                     NavigationLink {
                         SkyEventDetailView(event: event)
                     } label: {

@@ -2,7 +2,16 @@ import AppIntents
 
 // Native widget settings allow each Home widget to choose its own planet.
 enum WidgetPlanet: String, AppEnum {
-    case mercury, venus, earth, mars, jupiter, saturn, uranus, neptune
+    // WidgetKit persists these strings across releases.
+    case mercury = "mercury"
+    case venus = "venus"
+    case earth = "earth"
+    case mars = "mars"
+    case jupiter = "jupiter"
+    case saturn = "saturn"
+    case uranus = "uranus"
+    case neptune = "neptune"
+
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Planet"
     static var caseDisplayRepresentations: [WidgetPlanet: DisplayRepresentation] = [
         .mercury: "Mercury",
@@ -28,7 +37,6 @@ enum WidgetPlanet: String, AppEnum {
         case .neptune: return "≈ 11.0 m/s²"
         }
     }
-    // Reference averages match the app; these are not live measurements.
     var temperature: String {
         switch self {
         case .mercury: return "167 °C"

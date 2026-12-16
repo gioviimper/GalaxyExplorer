@@ -7,31 +7,38 @@ struct PlanetInformationView: View {
     var body: some View {
         GeometryReader { geometry in
             let division = DisplayDivision(in: geometry)
-            let hasImage = information.imageURL != nil
-            let sideBySide = hasImage && (division?.isVertical ?? (geometry.size.width >= 620))
-            let spacing = division?.isVertical == true ? division?.spacing ?? 0 : 0
-            let layout = sideBySide
-                ? AnyLayout(HStackLayout(alignment: .top, spacing: spacing))
-                : AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
-
-            ScrollView {
-                layout {
-                    if let url = information.imageURL {
-                        NASAContentImageView(url: url)
-                            .frame(maxWidth: .infinity)
-                            .padding(.horizontal, 20)
-                            .frame(width: sideBySide && division != nil ? division?.firstPaneLength : nil)
-                    }
+            if let division, let url = information.imageURL {
+                DividedContent(division: division) {
+                    NASAContentImageView(url: url)
+                } second: {
                     article
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 20)
                 }
-                .frame(maxWidth: division != nil ? .infinity : (sideBySide ? 1000 : 700))
-                .frame(maxWidth: .infinity)
-                .padding(.top, 8)
-                .padding(.bottom, 32)
+            } else {
+                let hasImage = information.imageURL != nil
+                let sideBySide = hasImage && geometry.size.width >= 620
+                let layout =
+                    sideBySide
+                    ? AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+                    : AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+
+                ScrollView {
+                    layout {
+                        if let url = information.imageURL {
+                            NASAContentImageView(url: url)
+                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal, 20)
+                        }
+                        article
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 20)
+                    }
+                    .frame(maxWidth: sideBySide ? 1000 : 700)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 8)
+                    .padding(.bottom, 32)
+                }
+                .scrollContentBackground(.hidden)
             }
-            .scrollContentBackground(.hidden)
         }
     }
 

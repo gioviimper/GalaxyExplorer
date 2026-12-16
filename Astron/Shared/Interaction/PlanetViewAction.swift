@@ -1,5 +1,6 @@
 import Foundation
 
+/// The current menu exposes reset only. The coordinator also handles programmatic camera actions.
 enum PlanetViewAction: String, CaseIterable, Identifiable {
     case zoomIn, zoomOut, rotateLeft, rotateRight, rotateUp, rotateDown, reset
 

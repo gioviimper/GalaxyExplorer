@@ -1,6 +1,6 @@
 import Foundation
 
-// Keep network requests out of SceneKit callbacks; share requests already in flight.
+// Keep network requests out of RealityKit callbacks; share requests already in flight.
 actor NASAPlanetContentService {
     static let shared = NASAPlanetContentService()
     private let session: URLSession
@@ -21,9 +21,14 @@ actor NASAPlanetContentService {
     }
 
     private func fetch(_ query: PlanetContentQuery) async throws -> PlanetContentSnapshot {
-        guard ["sun", "mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune"]
-            .contains(query.planetID) else { throw URLError(.badURL) }
-        var components = URLComponents(string: "https://images-api.nasa.gov/search")!
+        // The Moon has a dedicated explorer outside the heliocentric catalog.
+        guard
+            ["sun", "mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune", "moon"]
+                .contains(query.planetID)
+        else { throw URLError(.badURL) }
+        guard var components = URLComponents(string: "https://images-api.nasa.gov/search") else {
+            throw URLError(.badURL)
+        }
         components.queryItems = [
             URLQueryItem(name: "q", value: query.searchTerm),
             URLQueryItem(name: "media_type", value: "image"), URLQueryItem(name: "page_size", value: "60"),
@@ -37,9 +42,7 @@ actor NASAPlanetContentService {
         else { throw URLError(.badServerResponse) }
         let cards = try NASAPlanetContentMapper.cards(from: data, planetID: query.planetID)
         guard cards.contains(where: { $0.nasaID != nil }) else { throw URLError(.zeroByteResource) }
-        let snapshot = PlanetContentSnapshot(
+        return PlanetContentSnapshot(
             version: 2, planetID: query.planetID, fetchedAt: .now, cards: cards)
-        return snapshot
     }
-
 }

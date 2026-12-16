@@ -1,17 +1,22 @@
 import SwiftUI
 
-/// The single entry point for the rest of your app.
-/// Present or push this view from your Home Screen.
+/// Provides the observer coordinates for the Sky Map tab.
 struct SkyFeatureView: View {
-    @StateObject private var location = LocationManager()
+    @State private var location = LocationManager()
 
     var body: some View {
-        SkyMapView(latitudeDeg: location.latitude,
-                   longitudeDeg: location.longitude)
-            .background(Color.black)
-            .navigationTitle("Sky Map")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
+        SkyMapView(
+            latitudeDeg: location.latitude,
+            longitudeDeg: location.longitude,
+            hasFix: location.hasFix
+        )
+        // A hidden tab keeps its state but no longer needs location updates.
+        .onAppear { location.start() }
+        .onDisappear { location.stop() }
+        .background(Color.black)
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarColorScheme(.dark, for: .navigationBar)
     }
 }
 

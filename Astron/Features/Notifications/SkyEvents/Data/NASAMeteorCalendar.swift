@@ -4,7 +4,7 @@ import Foundation
 // dated peak nights, never silently repeat last year's dates when the page changes.
 enum NASAMeteorCalendar {
     static let source = URL(
-        string: "https://science.nasa.gov/solar-system/meteors-meteorites/meteor-showers/")!
+        string: "https://science.nasa.gov/solar-system/meteors-meteorites/meteor-showers/")
     // Approximate peak radiants in hours/degrees, for broad horizon screening only.
     // Reference: IAU Meteor Data Center https://www.ta3.sk/IAUC22DB/MDC2022/
     private static let radiants: [(String, Double, Double)] = [
@@ -58,7 +58,8 @@ enum NASAMeteorCalendar {
     static func events(
         in html: String, observer: SkyObserver, now: Date, until: Date, calendar: Calendar = .current
     ) throws -> [SkyEvent] {
-        try peaks(in: html).compactMap { peak in
+        guard let source else { throw SkyCalendarError.unavailable("NASA") }
+        return try peaks(in: html).compactMap { peak in
             guard
                 let noon = calendar.date(
                     from: DateComponents(year: peak.year, month: peak.month, day: peak.day, hour: 12)),

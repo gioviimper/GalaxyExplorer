@@ -1,28 +1,28 @@
-import Combine
 import CoreLocation
 import Foundation
+import Observation
 import UIKit
-import UserNotifications
 
 // IMCCE receives the rounded observer coordinates only after explicit opt-in in Settings.
 @MainActor
-final class LocalSkyEventService: NSObject, ObservableObject, CLLocationManagerDelegate {
+@Observable
+final class LocalSkyEventService: NSObject, CLLocationManagerDelegate {
     static let shared = LocalSkyEventService()
-    @Published private(set) var isEnabled = UserDefaults.standard.bool(forKey: "skyEventsEnabled")
-    @Published private(set) var events: [SkyEvent] = []
-    @Published private(set) var warnings: [String] = []
-    @Published private(set) var isLoading = false
-    @Published private(set) var locationMessage: String?
-    @Published private(set) var lastUpdated: Date?
-    @Published var selectedEvent: SkyEvent?
+    private(set) var isEnabled = UserDefaults.standard.bool(forKey: "skyEventsEnabled")
+    private(set) var events: [SkyEvent] = []
+    private(set) var warnings: [String] = []
+    private(set) var isLoading = false
+    private(set) var locationMessage: String?
+    private(set) var lastUpdated: Date?
+    var selectedEvent: SkyEvent?
     private let manager = CLLocationManager()
     private let client = SkyCalendarClient()
-    private let center = UNUserNotificationCenter.current()
+    private let scheduler = SkyEventAlertScheduler()
     private let defaults = UserDefaults.standard
-    private var task: Task<Void, Never>?
-    private var updateID: UUID?
+    // Internal bookkeeping does not drive the interface.
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var updateID: UUID?
     private var observer: SkyObserver?
-    private let prefix = "sky-event-"
 
     override init() {
         super.init()
@@ -100,7 +100,8 @@ final class LocalSkyEventService: NSObject, ObservableObject, CLLocationManagerD
         {
             return "Your area updates automatically after significant moves, even in the background."
         }
-        return "Your area updates when you open Astron. Choose Always in iOS Settings for background updates where supported."
+        return
+            "Your area updates when you open Astron. Choose Always in iOS Settings for background updates where supported."
     }
 
     func useCurrentLocation() {
@@ -147,6 +148,7 @@ final class LocalSkyEventService: NSObject, ObservableObject, CLLocationManagerD
         for key in ["skyObserver", "skyEventCache", "skyLastUpdated"] { defaults.removeObject(forKey: key) }
     }
 
+    // Serialize location changes so a previous refresh cannot replace newer alerts.
     private func update(_ area: SkyObserver) {
         let previous = task
         previous?.cancel()
@@ -176,29 +178,7 @@ final class LocalSkyEventService: NSObject, ObservableObject, CLLocationManagerD
                 guard isEnabled else { return }
                 events = batch.events
                 warnings = batch.warnings
-                let pending = await center.pendingNotificationRequests()
-                center.removePendingNotificationRequests(
-                    withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix(prefix) })
-                let authorization = await center.notificationSettings().authorizationStatus
-                if authorization == .authorized || authorization == .provisional {
-                    for event in events {
-                        try Task.checkCancellation()
-                        let content = UNMutableNotificationContent()
-                        content.title = event.title
-                        content.body =
-                            "A viewing opportunity near your saved location begins in about an hour. Open Galaxy Explorer for the time and source. Weather and obstructions may affect visibility."
-                        content.sound = .default
-                        content.threadIdentifier = "sky-events"
-                        content.userInfo = ["skyEvent": try JSONEncoder().encode(event)]
-                        let delivery = event.startsAt.addingTimeInterval(-3600)
-                        guard delivery > .now else { continue }
-                        let trigger = UNTimeIntervalNotificationTrigger(
-                            timeInterval: delivery.timeIntervalSinceNow, repeats: false)
-                        try await center.add(
-                            UNNotificationRequest(
-                                identifier: prefix + event.id, content: content, trigger: trigger))
-                    }
-                }
+                try await scheduler.replaceAlerts(with: batch.events)
                 try Task.checkCancellation()
                 lastUpdated = .now
                 defaults.set(try JSONEncoder().encode(events), forKey: "skyEventCache")
@@ -222,14 +202,11 @@ final class LocalSkyEventService: NSObject, ObservableObject, CLLocationManagerD
         task = Task {
             await previous?.value
             // Cleanup must finish even when a replacement update cancels this task.
-            let pending = await center.pendingNotificationRequests()
-            center.removePendingNotificationRequests(
-                withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix(prefix) })
-            let delivered = await center.deliveredNotifications()
-            center.removeDeliveredNotifications(
-                withIdentifiers: delivered.map { $0.request.identifier }.filter { $0.hasPrefix(prefix) })
+            await scheduler.removeAll()
         }
     }
+
+    // MARK: - Core Location callbacks
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         Task { @MainActor in

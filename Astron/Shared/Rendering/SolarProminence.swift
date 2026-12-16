@@ -1,126 +1,67 @@
-import SceneKit
+import RealityKit
 import UIKit
 import simd
 
-// A small reusable arc suggests an occasional solar prominence.
-// Timing, scale and motion are illustrative rather than observational data.
-@MainActor
+// The RealityKit mesh bends each filament while keeping its ends on the Sun.
 enum SolarProminence {
-    static func install(on sun: SCNNode, camera: SCNNode) {
-        let eruption = SCNNode()
-        eruption.name = "solarProminence"
-        eruption.opacity = 0
-        eruption.isPaused = true
-        sun.addChildNode(eruption)
-
-        let core = material(color: UIColor(red: 1, green: 0.8, blue: 0.25, alpha: 1))
-        let glow = material(color: UIColor(red: 1, green: 0.25, blue: 0.03, alpha: 0.22))
-        let segments = 18
-        for index in 0..<segments {
-            let first = arcPoint(Float(index) / Float(segments))
-            let second = arcPoint(Float(index + 1) / Float(segments))
-            addSegment(from: first, to: second, radius: 0.004, material: core, to: eruption)
-            addSegment(from: first, to: second, radius: 0.013, material: glow, to: eruption)
+    // The bright core and translucent sheath share a path and animate together.
+    @MainActor static func makeLoop() throws -> Entity {
+        let entity = Entity()
+        let height = Float.random(in: 0.11...0.22)
+        let lean = Float.random(in: -0.055...0.055)
+        let path = (0...40).map { arcPoint(Float($0) / 40, height: height, lean: lean) }
+        for core in [true, false] {
+            let mesh = filamentMesh(path, radius: core ? 0.0035 : 0.012)
+            var descriptor = MeshDescriptor()
+            descriptor.positions = MeshBuffers.Positions(mesh.vertices)
+            descriptor.primitives = .triangles(mesh.indices)
+            var material = UnlitMaterial(color: core ? .systemYellow : .orange)
+            if !core { material.blending = .transparent(opacity: 0.24) }
+            entity.addChild(ModelEntity(mesh: try .generate(from: [descriptor]), materials: [material]))
         }
-
-        let placementState = Placement(sun: sun, camera: camera)
-        let placement = SCNAction.run(
-            { node in
-                // SceneKit explicitly schedules this callback on the main queue.
-                MainActor.assumeIsolated {
-                    placementState.position(node)
-                }
-            }, queue: .main)
-
-        let riseAndFade = SCNAction.customAction(duration: 3) { node, elapsed in
-            let progress = min(1, max(0, Float(elapsed) / 3))
-            let envelope = max(0, sin(progress * .pi))
-            node.opacity = CGFloat(pow(envelope, 0.65))
-            node.scale = SCNVector3(1, 0.04 + envelope * 0.96, 1)
-        }
-        let hide = SCNAction.fadeOut(duration: 0.15)
-        eruption.runAction(
-            .repeatForever(
-                .sequence([
-                    .wait(duration: 7, withRange: 4),
-                    placement,
-                    riseAndFade,
-                    hide,
-                ])), forKey: "solarProminenceCycle")
+        return entity
     }
 
-    static func setMotionEnabled(
-        _ enabled: Bool,
-        on sun: SCNNode
-    ) {
-        for eruption in sun.childNodes
-        where eruption.name == "solarProminence" {
-            eruption.isPaused = !enabled
-            eruption.isHidden = !enabled
-        }
-    }
-
-    // Actor isolation protects node references without declaring SceneKit nodes Sendable.
-    @MainActor
-    private final class Placement {
-        weak var sun: SCNNode?
-        weak var camera: SCNNode?
-
-        init(sun: SCNNode, camera: SCNNode) {
-            self.sun = sun
-            self.camera = camera
-        }
-
-        func position(_ node: SCNNode) {
-            guard let sun, let camera else { return }
-            // Choose a point close to the visible limb in the current viewing direction.
-            let viewDirection = simd_normalize(sun.simdConvertPosition(.zero, from: camera))
-            let reference =
-                abs(viewDirection.y) < 0.9
-                ? SIMD3<Float>(0, 1, 0) : SIMD3<Float>(1, 0, 0)
-            let right = simd_normalize(simd_cross(reference, viewDirection))
-            let up = simd_normalize(simd_cross(viewDirection, right))
-            let angle = Float.random(in: 0..<(2 * .pi))
-            let radial = simd_normalize(right * cos(angle) + up * sin(angle) + viewDirection * 0.12)
-            let tangent = simd_normalize(simd_cross(viewDirection, radial))
-            let normal = simd_normalize(simd_cross(tangent, radial))
-            let rotation = simd_float3x3(columns: (tangent, radial, normal))
-            node.simdOrientation = simd_quatf(rotation)
-            node.simdPosition = radial * 0.99
-            node.scale = SCNVector3(1, 0.04, 1)
-            node.opacity = 0
-        }
-    }
-
-    private static func arcPoint(_ fraction: Float) -> SIMD3<Float> {
+    private static func arcPoint(_ fraction: Float, height: Float, lean: Float) -> SIMD3<Float> {
         let angle = fraction * .pi
-        return SIMD3<Float>(-0.13 * cos(angle), 0.23 * sin(angle), 0)
+        let arch = sin(angle)
+        return SIMD3<Float>(
+            -0.13 * cos(angle) + lean * arch,
+            height * arch * (1 + 0.14 * cos(angle)),
+            0.025 * sin(2 * angle) * arch
+        )
     }
 
-    private static func material(color: UIColor) -> SCNMaterial {
-        let material = SCNMaterial()
-        material.lightingModel = .constant
-        material.diffuse.contents = color
-        material.blendMode = .add
-        material.writesToDepthBuffer = false
-        material.readsFromDepthBuffer = true
-        return material
-    }
+    private static func filamentMesh(_ path: [SIMD3<Float>], radius: Float)
+        -> (vertices: [SIMD3<Float>], indices: [UInt32])
+    {
+        let sides = 8
+        var vertices: [SIMD3<Float>] = []
+        var indices: [UInt32] = []
 
-    private static func addSegment(
-        from first: SIMD3<Float>, to second: SIMD3<Float>, radius: CGFloat,
-        material: SCNMaterial, to parent: SCNNode
-    ) {
-        let delta = second - first
-        let capsule = SCNCapsule(capRadius: radius, height: CGFloat(simd_length(delta)) + radius * 2)
-        capsule.radialSegmentCount = 6
-        capsule.capSegmentCount = 2
-        capsule.firstMaterial = material
-        let node = SCNNode(geometry: capsule)
-        node.simdPosition = (first + second) * 0.5
-        node.simdOrientation = simd_quatf(from: SIMD3<Float>(0, 1, 0), to: simd_normalize(delta))
-        node.categoryBitMask = 2
-        node.renderingOrder = 11
-        parent.addChildNode(node)
+        // Sweep a small circular cross section along the curve. The loop lies
+        // close to the XY plane, so its tangent never parallels the Z axis.
+        for (index, point) in path.enumerated() {
+            let previous = path[max(0, index - 1)]
+            let next = path[min(path.count - 1, index + 1)]
+            let tangent = simd_normalize(next - previous)
+            let across = simd_normalize(simd_cross(tangent, SIMD3<Float>(0, 0, 1)))
+            let depth = simd_cross(tangent, across)
+            for side in 0..<sides {
+                let angle = Float(side) * 2 * .pi / Float(sides)
+                let offset = across * cos(angle) + depth * sin(angle)
+                vertices.append(point + radius * offset)
+                guard index > 0 else { continue }
+
+                // Join adjacent rings and close the final edge without overlap.
+                let a = UInt32((index - 1) * sides + side)
+                let b = UInt32((index - 1) * sides + (side + 1) % sides)
+                let c = a + UInt32(sides)
+                let d = b + UInt32(sides)
+                indices.append(contentsOf: [a, b, c, b, d, c])
+            }
+        }
+
+        return (vertices, indices)
     }
 }

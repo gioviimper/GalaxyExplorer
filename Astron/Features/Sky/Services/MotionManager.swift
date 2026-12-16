@@ -1,11 +1,13 @@
-import Combine
 import CoreMotion
+import Observation
 
 /// Reports the direction the back of the phone is pointing, as azimuth/altitude in radians.
 /// Works on a real device only (the Simulator has no motion sensors).
-final class MotionManager: ObservableObject {
+@MainActor
+@Observable
+final class MotionManager {
     /// x = azimuth (0 = north, increasing east), y = altitude above horizon.
-    @Published var pointing = SIMD2<Double>(0, 0)
+    var pointing = SIMD2<Double>(0, 0)
 
     private let mm = CMMotionManager()
 
@@ -15,16 +17,18 @@ final class MotionManager: ObservableObject {
         mm.startDeviceMotionUpdates(using: .xTrueNorthZVertical, to: .main) { [weak self] motion, _ in
             guard let self, let r = motion?.attitude.rotationMatrix else { return }
             // Back-camera direction in the reference frame (X = north, Y = west, Z = up).
-            // If the sky looks mirrored left/right on a real device, try the transposed form:
-            // let n = -r.m13, w = -r.m23, u = -r.m33
             let n = -r.m31, w = -r.m32, u = -r.m33
-            var az = atan2(-w, n)                     // east = -west
+            var az = atan2(-w, n)  // east = -west
             if az < 0 { az += 2 * .pi }
-            self.pointing = SIMD2(az, asin(max(-1, min(1, u))))
+            // Core Motion delivers this callback on the main queue specified above.
+            let direction = SIMD2(az, asin(max(-1, min(1, u))))
+            MainActor.assumeIsolated {
+                self.pointing = direction
+            }
         }
     }
 
     func stop() { mm.stopDeviceMotionUpdates() }
 
-    deinit { mm.stopDeviceMotionUpdates() }
+    isolated deinit { mm.stopDeviceMotionUpdates() }
 }

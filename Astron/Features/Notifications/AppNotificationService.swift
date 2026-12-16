@@ -1,14 +1,15 @@
-import Combine
+import Observation
 import SwiftUI
 import UserNotifications
 
 // Notifications stay opt-in. Opening a fact goes straight to its planet.
 @MainActor
-final class AppNotificationService: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
+@Observable
+final class AppNotificationService: NSObject, UNUserNotificationCenterDelegate {
     static let shared = AppNotificationService()
-    @Published var destination: String?
-    @Published var authorization: UNAuthorizationStatus = .notDetermined
-    @Published var errorMessage: String?
+    var destination: String?
+    var authorization: UNAuthorizationStatus = .notDetermined
+    var errorMessage: String?
     private let center = UNUserNotificationCenter.current()
     private let factScheduler = PlanetFactNotificationScheduler()
 

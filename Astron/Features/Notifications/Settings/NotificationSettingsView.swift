@@ -2,14 +2,15 @@ import SwiftUI
 import UserNotifications
 
 struct NotificationSettingsView: View {
-    @ObservedObject private var service = AppNotificationService.shared
-    @ObservedObject private var sky = LocalSkyEventService.shared
+    private let service = AppNotificationService.shared
+    private let sky = LocalSkyEventService.shared
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("planetFactsEnabled") private var factsEnabled = false
     @AppStorage("planetFactInterval") private var interval = 3
     @AppStorage("planetFactHour") private var hour = 19
     @AppStorage("planetFactMinute") private var minute = 0
 
+    // Store the chosen local hour and minute independently of the date shown by the picker.
     private var time: Binding<Date> {
         Binding(
             get: {
@@ -29,7 +30,9 @@ struct NotificationSettingsView: View {
                     Button("Allow notifications") { Task { await service.requestPermission() } }
                 } else if service.authorization == .denied {
                     Text("Notifications are disabled in iOS Settings.")
-                    Link("Open Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
+                    if let settings = URL(string: UIApplication.openSettingsURLString) {
+                        Link("Open Settings", destination: settings)
+                    }
                 } else {
                     Label("Notifications allowed", systemImage: "checkmark.circle")
                 }

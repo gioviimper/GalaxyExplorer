@@ -57,10 +57,10 @@ struct PlanetAtmospherePreview: View {
             }
             .padding(.horizontal)
 
-            PlanetAtmosphereScene(
-                planet: selectedPlanet,
-                isActive: scenePhase == .active,
-                animateAtmosphere: !reduceMotion
+            // The preview uses the same RealityKit renderer and gesture path as detail.
+            Planet3DView(
+                planet: selectedPlanet, showsCallouts: false, hapticsEnabled: false,
+                isInteractionEnabled: scenePhase == .active
             )
             // Rebuild the scene when a different planet is selected.
             .id(selectedPlanet.id)

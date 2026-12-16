@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-// Register the planet widget; the shooting star widget has been removed.
+// Register the configurable planet widget in both supported Home Screen sizes.
 @main
 struct GalaxyWidgetsBundle: WidgetBundle {
     var body: some Widget {

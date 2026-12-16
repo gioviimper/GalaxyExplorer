@@ -20,7 +20,9 @@ nonisolated enum NASAPlanetContentMapper {
             let preview =
                 links.first { $0.href.contains("~small") }
                 ?? links.first { $0.href.contains("~thumb") } ?? links.first
-            var source = URLComponents(string: "https://images.nasa.gov")!
+            var source = URLComponents()
+            source.scheme = "https"
+            source.host = "images.nasa.gov"
             source.path = "/details/" + metadata.nasaID
             return PlanetCardContent(
                 id: "", nasaID: metadata.nasaID, title: title,
@@ -30,7 +32,8 @@ nonisolated enum NASAPlanetContentMapper {
         // Keep the full result pool; only 14 stable scene slots are visible at once.
         return items.enumerated().map { index, item in
             PlanetCardContent(
-                id: String(format: "%@-card-%02d", planetID, index + 1), nasaID: item.nasaID, title: item.title,
+                id: String(format: "%@-card-%02d", planetID, index + 1), nasaID: item.nasaID,
+                title: item.title,
                 summary: item.summary, detail: item.detail, imageURL: item.imageURL,
                 sourceURL: item.sourceURL, credit: item.credit)
         }

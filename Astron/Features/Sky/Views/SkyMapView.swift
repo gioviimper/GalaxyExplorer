@@ -1,72 +1,108 @@
 import SwiftUI
-import simd
-
-/// Stereographic projection of local East-North-Up vectors for a camera
-/// looking at (centerAz, centerAlt), both in radians.
-struct SkyProjection {
-    var centerAz: Double
-    var centerAlt: Double
-    var fovDeg: Double
-    var size: CGSize
-
-    private var forward: SIMD3<Double> {
-        SIMD3(cos(centerAlt) * sin(centerAz), cos(centerAlt) * cos(centerAz), sin(centerAlt))
-    }
-    private var right: SIMD3<Double> { SIMD3(cos(centerAz), -sin(centerAz), 0) }
-    private var up: SIMD3<Double> { simd_cross(right, forward) }
-
-    /// Returns a screen point, or nil if the direction is behind the camera.
-    func project(_ v: SIMD3<Double>) -> CGPoint? {
-        let x = simd_dot(v, right)
-        let y = simd_dot(v, up)
-        let z = simd_dot(v, forward)
-        if z < -0.95 { return nil }
-
-        let k = 2.0 / (1.0 + z)                        // stereographic
-        let halfFov = fovDeg * .pi / 180 / 2
-        let edge = 2 * tan(halfFov / 2)                // projected radius at the fov edge
-        let pxPerUnit = (min(size.width, size.height) / 2) / edge
-
-        return CGPoint(x: size.width / 2 + CGFloat(k * x * pxPerUnit),
-                       y: size.height / 2 - CGFloat(k * y * pxPerUnit))
-    }
-}
 
 struct SkyMapView: View {
     var latitudeDeg: Double
     var longitudeDeg: Double
+    var hasFix = true
 
-    @StateObject private var motion = MotionManager()
+    @State private var motion = MotionManager()
     @State private var followPhone = false
     @State private var selectedStar: SkyStarSelection?
     @State private var timeOffsetHours: Double = 0
-    @State private var centerAz: Double = 0                 // radians
-    @State private var centerAlt: Double = 45 * .pi / 180   // radians
+    @State private var centerAz: Double = 0  // radians
+    @State private var centerAlt: Double = 45 * .pi / 180  // radians
     @State private var fovDeg: Double = 90
     @State private var baseFov: Double = 90
     @State private var lastDrag: CGSize = .zero
-    @ScaledMetric(relativeTo: .body)
-    private var controlsHeight: CGFloat = 190
-
-    // Loaded once, not on every redraw.
-    private static let allStars: [SkyStar] = CatalogLoader.loadStars()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var labels = true
+    @State private var lines = true
+    @State private var panorama = true
+    @State private var atmosphere = true
+    @State private var night = false
+    @State private var clock = false
+    @State private var searching = false
+    @State private var query = ""
+    @State private var info = ""
+    @State private var destination: SkyBodyDestination?
+    @State private var showInfo = false
+    @State private var credits = false
+    @State private var focused: SkyStar?
 
     var body: some View {
-        GeometryReader { container in
-            VStack(spacing: 0) {
-                skyCanvas
-                    .clipped()
-                controls
-                    .frame(height: min(controlsHeight, container.size.height * 0.45))
-                    .background(.background.secondary)
+        GeometryReader { geometry in
+            let division = DisplayDivision(in: geometry)
+            let canvas = division?.canvasSize(in: geometry.size) ?? geometry.size
+            let panel = division?.controlsSize(in: geometry.size)
+            TimelineView(.periodic(from: .now, by: reduceMotion ? 1 : 0.15)) { tick in
+                let scene = makeScene(tick.date, canvas)
+                ZStack {
+                    Rectangle().fill(scene.sky(atmosphere: atmosphere, panorama: panorama))
+                    Canvas { context, _ in
+                        scene.render(
+                            &context, labels: labels, lines: lines, atmosphere: atmosphere,
+                            animate: !reduceMotion)
+                    }
+                }
+                .clipped()
+                .colorMultiply(night ? .red : .white)
+                .contentShape(Rectangle())
+                .onTapGesture { point in select(at: point, scene: scene) }
+                .gesture(dragGesture)
+                .simultaneousGesture(zoomGesture)
             }
+            .frame(width: canvas.width, height: canvas.height)
+            .overlay(alignment: .top) {
+                VStack {
+                    Text(
+                        "\(Int(AstroCore.normalize360(centerAz*180 / .pi)))°  ·  Alt \(Int(centerAlt*180 / .pi))°"
+                    )
+                    .monospacedDigit()
+                    if !hasFix { Text("Preview location · 45° N, 0° E") }
+                    if let focused { Text(focused.displayName).bold() }
+                }
+                .font(.caption).padding(10).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18))
+                .padding(.top, 8).allowsHitTesting(false)
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
+            .overlay(alignment: .bottomTrailing) {
+                if let panel {
+                    ScrollView {
+                        controls.padding(10).frame(maxWidth: .infinity)
+                    }
+                    .frame(width: panel.width, height: panel.height)
+                } else {
+                    controls.padding(12).frame(maxWidth: .infinity)
+                }
+            }
+            .sheet(isPresented: $searching) { search(size: canvas) }
         }
-        .background(Color.black)
+        .navigationDestination(item: $destination) { detail in
+            PlanetDetailView(planet: detail.planet, observation: detail.observation)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar(.visible, for: .navigationBar)
+                .toolbarVisibility(.hidden, for: .tabBar)
+        }
+        .background(.black)
+        .foregroundStyle(night ? Color.red : .white)
+        .environment(\.colorScheme, .dark)
+        .sensoryFeedback(.selection, trigger: selectedStar?.id)
+        .sensoryFeedback(.selection, trigger: showInfo)
+        .sensoryFeedback(.selection, trigger: destination?.planet.id)
+        .sheet(isPresented: $credits) { SkyCreditsView() }
+        .alert(info, isPresented: $showInfo) { Button("OK") {} }
         .onChange(of: followPhone) { _, on in
             if on { motion.start() } else { motion.stop() }
         }
         .onChange(of: motion.pointing) { _, p in
-            if followPhone && selectedStar == nil { centerAz = p.x; centerAlt = p.y }
+            if followPhone && selectedStar == nil {
+                centerAz = p.x
+                centerAlt = p.y
+            }
+        }
+        // TabView preserves the tracking preference while the map is offscreen.
+        .onAppear {
+            if followPhone { motion.start() }
         }
         .onDisappear { motion.stop() }
         .sheet(item: $selectedStar) { selection in
@@ -75,157 +111,94 @@ struct SkyMapView: View {
         }
     }
 
-    private var skyCanvas: some View {
-        TimelineView(.periodic(from: .now, by: 1.0)) { timeline in
-            let date = timeline.date.addingTimeInterval(timeOffsetHours * 3600)
-            GeometryReader { geometry in
-                Canvas { ctx, size in
-                    drawSky(&ctx, size: size, date: date)
-                }
-                .contentShape(Rectangle())
-                .onTapGesture { point in
-                    selectStar(at: point, size: geometry.size, date: date)
-                }
-            }
-        }
-        .gesture(dragGesture)
-        .simultaneousGesture(zoomGesture)
+    private func makeScene(_ date: Date, _ size: CGSize) -> SkyScene {
+        let instant = date.addingTimeInterval(timeOffsetHours * 3600)
+        let lst = AstroCore.lst(date: instant, longitudeDeg: longitudeDeg)
+        let projection = SkyProjection(centerAz: centerAz, centerAlt: centerAlt, fovDeg: fovDeg, size: size)
+        return SkyScene(
+            date: instant, latitude: latitudeDeg, lst: lst, projection: projection,
+            bodies: SkyEphemeris.objects(date: instant, latitude: latitudeDeg, lst: lst))
     }
 
-    // MARK: - Drawing
-
-    private func drawSky(_ ctx: inout GraphicsContext, size: CGSize, date: Date) {
-        ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
-
-        let proj = SkyProjection(centerAz: centerAz, centerAlt: centerAlt,
-                                 fovDeg: fovDeg, size: size)
-        let lst = AstroCore.lst(date: date, longitudeDeg: longitudeDeg)
-
-        for star in Self.allStars {
-            let h = AstroCore.horizontal(raDeg: star.raDeg, decDeg: star.decDeg,
-                                         latDeg: latitudeDeg, lstDeg: lst)
-            guard h.alt > 0, let p = proj.project(h.enu) else { continue }
-
-            let r = max(0.6, 3.6 - star.mag * 0.6)
-            let rect = CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)
-            let brightness = min(1.0, max(0.35, 1.1 - star.mag * 0.12))
-            ctx.fill(Path(ellipseIn: rect), with: .color(.white.opacity(brightness)))
-
-            if !star.name.isEmpty && star.mag < 2.0 {
-                ctx.draw(Text(star.name).font(.caption2).foregroundColor(.gray),
-                         at: CGPoint(x: p.x + r + 16, y: p.y))
-            }
-        }
-
-        // Compass points on the horizon.
-        for (label, azDeg) in [("N", 0.0), ("E", 90.0), ("S", 180.0), ("W", 270.0)] {
-            let az = azDeg * .pi / 180
-            if let p = proj.project(SIMD3(sin(az), cos(az), 0)) {
-                ctx.draw(Text(label).font(.footnote.bold()).foregroundColor(.orange), at: p)
-            }
+    private func select(at point: CGPoint, scene: SkyScene) {
+        switch scene.selection(at: point, atmosphere: atmosphere) {
+        case .body(let detail):
+            destination = detail
+        case .star(let selection):
+            selectedStar = selection
+        case .deepSky(let description):
+            info = description
+            showInfo = true
+        case nil:
+            break
         }
     }
 
-    // Match the same projection, horizon and bounds as the visible sky.
-    private func selectStar(at point: CGPoint, size: CGSize, date: Date) {
-        guard selectedStar == nil, size.width > 0, size.height > 0 else { return }
-        let projection = SkyProjection(
-            centerAz: centerAz, centerAlt: centerAlt, fovDeg: fovDeg, size: size)
-        let lst = AstroCore.lst(date: date, longitudeDeg: longitudeDeg)
-        let bounds = CGRect(origin: .zero, size: size)
-        var nearest: SkyStarSelection?
-        var nearestDistance: CGFloat = 22
-        for star in Self.allStars {
-            let position = AstroCore.horizontal(
-                raDeg: star.raDeg, decDeg: star.decDeg,
-                latDeg: latitudeDeg, lstDeg: lst)
-            guard position.alt > 0,
-                let projected = projection.project(position.enu), bounds.contains(projected)
-            else { continue }
-            let distance = hypot(projected.x - point.x, projected.y - point.y)
-            guard distance <= nearestDistance else { continue }
-            nearestDistance = distance
-            nearest = SkyStarSelection(star: star, position: position, date: date)
+    private func search(size: CGSize) -> some View {
+        let scene = makeScene(.now, size)
+        return SkySearchView(scene: scene, query: $query) { item, position in
+            followPhone = false
+            centerAz = position.az
+            centerAlt = position.alt
+            // Reveal a daytime search result that the atmosphere would otherwise hide.
+            if atmosphere && scene.sun.z >= 0 && item.body == nil {
+                atmosphere = false
+            }
+            focused = item
         }
-        selectedStar = nearest
     }
-
-    // MARK: - Controls
 
     private var controls: some View {
-        List {
-            VStack(alignment: .leading, spacing: 8) {
+        VStack {
+            if clock {
                 HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Time")
-                            .font(.subheadline)
-
-                        Text(
-                            timeOffsetHours == 0
-                            ? "Live"
-                            : String(
-                                format: "%+.1f hours from now",
-                                timeOffsetHours
-                            )
-                        )
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                    }
-
-                    Spacer(minLength: 12)
-
-                    Button("Now") {
-                        timeOffsetHours = 0
-                    }
-                    .buttonStyle(.bordered)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityLabel("Reset to current time")
-                }
-
-                Slider(
-                    value: $timeOffsetHours,
-                    in: -12...12,
-                    step: 0.5
-                ) {
-                    Text("Time offset")
-                }
-                .accessibilityValue(
-                    timeOffsetHours == 0
-                    ? "Current time"
-                    : String(
-                        format: "%+.1f hours from now",
-                        timeOffsetHours
+                    Text(
+                        Date.now.addingTimeInterval(timeOffsetHours * 3600), format: .dateTime.hour().minute()
                     )
-                )
-                .accessibilityHint(
-                    "Adjusts the sky view up to twelve hours backward or forward."
-                )
+                    Slider(value: $timeOffsetHours, in: -12...12, step: 0.1).accessibilityLabel(
+                        "Hours from now")
+                    Button("Now") { timeOffsetHours = 0 }
+                }.padding(.horizontal)
             }
-            .listRowBackground(Color.clear)
-
-            Toggle("Follow iPhone", isOn: $followPhone)
-                .toggleStyle(.switch)
-                .accessibilityHint(
-                    "Moves the sky map as you point your iPhone."
-                )
-                .listRowBackground(Color.clear)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 18) { actionButtons }
+                HStack(spacing: 4) { actionButtons }
+                VStack(spacing: 4) { actionButtons }
+            }
+            .labelStyle(.iconOnly).buttonStyle(.bordered).buttonBorderShape(.circle).controlSize(.large)
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .tint(.orange)
-        .environment(\.colorScheme, .dark)
+        .tint(night ? .red : .orange)
+        .padding(8).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28))
     }
+
+    @ViewBuilder private var actionButtons: some View {
+        Button("Search", systemImage: "magnifyingglass") { searching = true }
+        Button("Follow iPhone", systemImage: followPhone ? "location.fill" : "location") {
+            focused = nil
+            followPhone.toggle()
+        }
+        Button("Time", systemImage: timeOffsetHours == 0 ? "clock" : "clock.fill") { clock.toggle() }
+        Menu("Sky layers", systemImage: "slider.horizontal.3") {
+            Toggle("Atmosphere", isOn: $atmosphere)
+            Toggle("Milky Way", isOn: $panorama)
+            Toggle("Constellations", isOn: $lines)
+            Toggle("Labels", isOn: $labels)
+            Toggle("Red night mode", isOn: $night)
+            Button("Sky Credits") { credits = true }
+        }
+    }
+
     // MARK: - Gestures
 
     private var dragGesture: some Gesture {
         DragGesture()
             .onChanged { g in
                 guard !followPhone else { return }
+                focused = nil
                 let degPerPx = fovDeg / 600
-                let dx = Double(g.translation.width  - lastDrag.width)
+                let dx = Double(g.translation.width - lastDrag.width)
                 let dy = Double(g.translation.height - lastDrag.height)
-                centerAz  -= dx * degPerPx * .pi / 180
+                centerAz -= dx * degPerPx * .pi / 180
                 centerAlt += dy * degPerPx * .pi / 180
                 centerAlt = min(.pi / 2 - 0.01, max(-0.01, centerAlt))
                 lastDrag = g.translation

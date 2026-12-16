@@ -11,8 +11,8 @@ final class SkyCalendarClient {
     private let session: URLSession
     private var cache: [URL: (Date, Data)] = [:]
     private let base = "https://opale.imcce.fr/api/v1/phenomena/"
-    private let solarSource = URL(string: "https://eclipse.gsfc.nasa.gov/SEcat5/SE2001-2100.html")!
-    private let lunarSource = URL(string: "https://eclipse.gsfc.nasa.gov/LEcat5/LE2001-2100.html")!
+    private let solarSource = URL(string: "https://eclipse.gsfc.nasa.gov/SEcat5/SE2001-2100.html")
+    private let lunarSource = URL(string: "https://eclipse.gsfc.nasa.gov/LEcat5/LE2001-2100.html")
 
     init() {
         // Observer coordinates are not written to an HTTP disk cache.
@@ -34,6 +34,16 @@ final class SkyCalendarClient {
         return data
     }
 
+    // Build observer-specific queries with URLComponents so query values are encoded once.
+    private func endpoint(_ path: String, query: [URLQueryItem] = []) throws -> URL {
+        guard var components = URLComponents(string: base + path) else {
+            throw SkyCalendarError.unavailable("IMCCE")
+        }
+        if !query.isEmpty { components.queryItems = query }
+        guard let url = components.url else { throw SkyCalendarError.unavailable("IMCCE") }
+        return url
+    }
+
     func fetch(observer: SkyObserver, now: Date = .now) async throws -> Batch {
         guard observer.isValid else { throw SkyCalendarError.unavailable("location") }
         let until = now.addingTimeInterval(180 * 86400)
@@ -41,7 +51,10 @@ final class SkyCalendarClient {
         let years = Set([calendar.component(.year, from: now), calendar.component(.year, from: until)])
             .sorted()
         var batch = Batch(events: [], warnings: [])
-        async let meteors = download(NASAMeteorCalendar.source)
+        guard let meteorSource = NASAMeteorCalendar.source, let solarSource, let lunarSource else {
+            throw SkyCalendarError.unavailable("NASA")
+        }
+        async let meteors = download(meteorSource)
         async let solar = download(solarSource)
         async let lunar = download(lunarSource)
         var solarDates = Set<String>()
@@ -70,10 +83,13 @@ final class SkyCalendarClient {
             try Task.checkCancellation()
             if !solarDates.isEmpty {
                 do {
-                    var components = URLComponents(string: base + "eclipses/10/\(year)")!
-                    components.queryItems = [URLQueryItem(name: "observer", value: observer.parameter)]
+                    let url = try endpoint(
+                        "eclipses/10/\(year)",
+                        query: [
+                            URLQueryItem(name: "observer", value: observer.parameter)
+                        ])
                     let decoded = try JSONDecoder().decode(
-                        IMCCEResponses.EclipseEnvelope.self, from: await download(components.url!))
+                        IMCCEResponses.EclipseEnvelope.self, from: await download(url))
                     guard decoded.response.timescale == "UTC", let actual = decoded.request?.observer,
                         actual.count >= 2, abs(actual[0] - observer.latitude) < 0.001,
                         abs(actual[1] - observer.longitude) < 0.001
@@ -86,7 +102,7 @@ final class SkyCalendarClient {
             }
             if !lunarDates.isEmpty {
                 do {
-                    let url = URL(string: base + "eclipses/301/\(year)")!
+                    let url = try endpoint("eclipses/301/\(year)")
                     let decoded = try JSONDecoder().decode(
                         IMCCEResponses.EclipseEnvelope.self, from: await download(url))
                     guard decoded.response.timescale == "UTC" else {
@@ -98,7 +114,7 @@ final class SkyCalendarClient {
                 } catch { batch.warnings.append("Lunar eclipse calculations are unavailable for \(year).") }
             }
             do {
-                let url = URL(string: base + "moonphases?year=\(year)")!
+                let url = try endpoint("moonphases", query: [URLQueryItem(name: "year", value: String(year))])
                 let decoded = try JSONDecoder().decode(
                     IMCCEResponses.PhaseEnvelope.self, from: await download(url))
                 guard decoded.response.timescale == "UTC" else {
@@ -112,7 +128,8 @@ final class SkyCalendarClient {
         if !fullMoons.isEmpty {
             do {
                 let day = String(ISO8601DateFormatter().string(from: now).prefix(10))
-                let url = URL(string: base + "rts/301/\(day)/\(observer.parameter)?nbd=182")!
+                let url = try endpoint(
+                    "rts/301/\(day)/\(observer.parameter)", query: [URLQueryItem(name: "nbd", value: "182")])
                 let decoded = try JSONDecoder().decode(
                     IMCCEResponses.TransitEnvelope.self, from: await download(url))
                 guard decoded.response.timescale == "UTC" else {

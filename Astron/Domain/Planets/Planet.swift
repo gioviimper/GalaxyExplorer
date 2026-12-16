@@ -1,6 +1,6 @@
 import Foundation
 
-// I keep appearance and reference facts separate from gestures and scene rendering.
+/// Shared reference facts and visual configuration for a celestial body.
 // Add a bundled equirectangular texture and a configuration here for another planet.
 struct Planet: Identifiable, Hashable {
     let id: String
@@ -19,13 +19,15 @@ struct Planet: Identifiable, Hashable {
     enum Kind: String, Hashable {
         case planet
         case star
+        case moon
     }
 
     var temperatureLabel: String {
-        kind == .star ? "Surface temperature" : "Avg. temperature"
+        kind == .planet ? "Avg. temperature" : "Surface temperature"
     }
 
     var systemLabel: String {
-        kind == .star ? "SOLAR SYSTEM · STAR" : String(format: "SOLAR SYSTEM · %02d", order)
+        if kind == .moon { return "EARTH · NATURAL SATELLITE" }
+        return kind == .star ? "SOLAR SYSTEM · STAR" : String(format: "SOLAR SYSTEM · %02d", order)
     }
 }

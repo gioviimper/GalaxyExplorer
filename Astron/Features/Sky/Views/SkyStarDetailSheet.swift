@@ -1,27 +1,9 @@
 import SwiftUI
 
-// Keep the observation time and position fixed while the detail sheet is open.
-struct SkyStarSelection: Identifiable {
-    let star: SkyStar
-    let position: AstroCore.Horizontal
-    let date: Date
-    var id: UUID { star.id }
-
-    var displayName: String {
-        if !star.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return star.name
-        }
-        if let hip = star.hip { return "HIP \(hip)" }
-        return "Unnamed Star"
-    }
-}
-
 struct SkyStarDetailSheet: View {
     let selection: SkyStarSelection
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var content = StarContentViewModel()
-    @State private var detent: PresentationDetent = .medium
-    @State private var isFullScreen = false
+    @State private var content = StarContentViewModel()
 
     private var searchName: String {
         selection.star.name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -32,79 +14,58 @@ struct SkyStarDetailSheet: View {
     }
 
     var body: some View {
-        details(expandable: true) { dismiss() }
-            .presentationDetents([.medium, .large], selection: $detent)
-            .presentationDragIndicator(.visible)
-            .presentationContentInteraction(.resizes)
-            .presentationCompactAdaptation(.sheet)
-            .onChange(of: detent) { _, size in
-                if size == .large { isFullScreen = true }
-            }
-            .fullScreenCover(isPresented: $isFullScreen, onDismiss: { dismiss() }) {
-                details(expandable: false) { isFullScreen = false }
-                    .preferredColorScheme(.dark)
-            }
-            .task { await loadDetails() }
-    }
-
-    private func details(expandable: Bool, done: @escaping () -> Void) -> some View {
         NavigationStack {
             GeometryReader { geometry in
                 let division = DisplayDivision(in: geometry)
-                let sideBySide = division?.isVertical ?? (geometry.size.width >= 620)
-                let spacing = division?.isVertical == true ? division?.spacing ?? 0 : 0
-                let layout = sideBySide
-                    ? AnyLayout(HStackLayout(alignment: .top, spacing: spacing))
-                    : AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
-
-                ScrollView {
-                    layout {
+                if let division {
+                    DividedContent(division: division) {
                         VStack(alignment: .leading, spacing: 16) { nasaContent }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 20)
-                            .frame(width: division?.isVertical == true ? division?.firstPaneLength : nil)
-
+                    } second: {
                         VStack(alignment: .leading, spacing: 20) {
                             lifecycle
                             catalogDetails
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 20)
                     }
-                    .frame(maxWidth: division == nil ? 1000 : .infinity)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 8)
-                    .padding(.bottom, 32)
-                }
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 24).onEnded { drag in
-                        let movement = drag.translation
-                        if expandable, movement.height < -44,
-                            -movement.height > abs(movement.width)
-                        {
-                            isFullScreen = true
+                } else {
+                    let sideBySide = geometry.size.width >= 620
+                    let layout =
+                        sideBySide
+                        ? AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+                        : AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
+
+                    ScrollView {
+                        layout {
+                            VStack(alignment: .leading, spacing: 16) { nasaContent }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 20)
+
+                            VStack(alignment: .leading, spacing: 20) {
+                                lifecycle
+                                catalogDetails
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 20)
                         }
-                    },
-                    isEnabled: expandable
-                )
+                        .frame(maxWidth: 1000)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 8)
+                        .padding(.bottom, 32)
+                    }
+                }
             }
             .navigationTitle(selection.displayName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if expandable {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Expand details", systemImage: "arrow.up.left.and.arrow.down.right") {
-                            isFullScreen = true
-                        }
-                    }
-                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", action: done)
+                    Button("Done") { dismiss() }
                 }
             }
             .refreshable { await loadDetails() }
         }
-        .tint(.orange)
+        // SwiftUI coordinates scrolling and resizing without replacing the sheet.
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .task { await loadDetails() }
     }
 
     private func loadDetails() async {
@@ -116,13 +77,16 @@ struct SkyStarDetailSheet: View {
     private var catalogDetails: some View {
         DisclosureGroup("Sky & Catalog Details") {
             VStack(alignment: .leading, spacing: 12) {
-                LabeledContent("Apparent Magnitude",
+                LabeledContent(
+                    "Apparent Magnitude",
                     value: String(format: "%.2f", selection.star.mag))
                 Text("Lower magnitude values indicate brighter stars.")
                     .font(.caption).foregroundStyle(.secondary)
-                LabeledContent("Altitude",
+                LabeledContent(
+                    "Altitude",
                     value: String(format: "%.1f°", selection.position.alt * 180 / .pi))
-                LabeledContent("Azimuth",
+                LabeledContent(
+                    "Azimuth",
                     value: String(format: "%.1f°", selection.position.az * 180 / .pi))
                 LabeledContent("Map Time") {
                     Text(selection.date, format: .dateTime.month(.abbreviated).day().hour().minute())
@@ -132,9 +96,11 @@ struct SkyStarDetailSheet: View {
                 if let hip = selection.star.hip {
                     LabeledContent("Hipparcos ID", value: "HIP \(hip)")
                 }
-                LabeledContent("Right Ascension · J2000",
+                LabeledContent(
+                    "Right Ascension · J2000",
                     value: String(format: "%.2f°", selection.star.raDeg))
-                LabeledContent("Declination · J2000",
+                LabeledContent(
+                    "Declination · J2000",
                     value: String(format: "%+.2f°", selection.star.decDeg))
             }
             .font(.subheadline)
@@ -197,12 +163,15 @@ struct SkyStarDetailSheet: View {
                 }
                 LabeledContent("SIMBAD Type", value: science.objectType)
                 if let distance = science.approximateDistance {
-                    LabeledContent("Approx. Distance",
+                    LabeledContent(
+                        "Approx. Distance",
                         value: String(format: "%.1f light-years", distance))
                     Text("Estimated from catalog parallax; this is not a precise distance measurement.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Link("View classification on SIMBAD", destination: science.sourceURL)
+                if let source = science.sourceURL {
+                    Link("View classification on SIMBAD", destination: source)
+                }
                 if let date = content.scienceFetchedAt {
                     Text("Retrieved \(date.formatted(date: .abbreviated, time: .omitted))")
                         .font(.caption).foregroundStyle(.secondary)
@@ -213,11 +182,14 @@ struct SkyStarDetailSheet: View {
             if let message = content.scienceMessage {
                 Text(message).font(.subheadline).foregroundStyle(.secondary)
             }
-            Text("Life stage is based on catalog classification, not live monitoring. Starlight takes time to reach Earth, so this cannot confirm what is happening at the star right now.")
-                .font(.caption).foregroundStyle(.secondary)
-            Link("About stellar life cycles · NASA",
-                destination: URL(string: "https://science.nasa.gov/universe/stars/")!)
-                .font(.caption)
+            Text(
+                "Life stage is based on catalog classification, not live monitoring. Starlight takes time to reach Earth, so this cannot confirm what is happening at the star right now."
+            )
+            .font(.caption).foregroundStyle(.secondary)
+            if let source = URL(string: "https://science.nasa.gov/universe/stars/") {
+                Link("About stellar life cycles · NASA", destination: source)
+                    .font(.caption)
+            }
         }
     }
 }

@@ -132,7 +132,7 @@
 				6F46B659309E288600674987 /* Astron */,
 			);
 			name = Astron;
-			productName = "Galaxy Explorer";
+			productName = Astron;
 			productReference = 6F46B657309E288600674987 /* Astron.app */;
 			productType = "com.apple.product-type.application";
 		};
@@ -353,7 +353,7 @@
 		6F46B663309E288700674987 /* Debug configuration for PBXNativeTarget "Astron" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = Astron;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "Astron ";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
@@ -387,7 +387,7 @@
 		6F46B664309E288700674987 /* Release configuration for PBXNativeTarget "Astron" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = Astron;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "Astron ";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
@@ -428,7 +428,7 @@
 				DEVELOPMENT_TEAM = AY5YZ3LB6Y;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = GalaxyWidgets/Configuration/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Galaxy Explorer Widgets";
+				INFOPLIST_KEY_CFBundleDisplayName = "Astron Widgets";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -458,7 +458,7 @@
 				DEVELOPMENT_TEAM = AY5YZ3LB6Y;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = GalaxyWidgets/Configuration/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Galaxy Explorer Widgets";
+				INFOPLIST_KEY_CFBundleDisplayName = "Astron Widgets";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

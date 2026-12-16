@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Display the local viewing opportunity alongside the sources used to verify it.
 struct SkyEventDetailView: View {
     let event: SkyEvent
     var body: some View {

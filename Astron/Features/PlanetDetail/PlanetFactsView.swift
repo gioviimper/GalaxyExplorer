@@ -1,6 +1,6 @@
 import SwiftUI
 
-// I keep three equal columns for every body, including the Sun.
+// Use three equal columns at standard text sizes and stacked facts at accessibility sizes.
 struct PlanetFactsView: View {
     let planet: Planet
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -18,7 +18,6 @@ struct PlanetFactsView: View {
         }
     }
 
-    // NASA API CONTENT GOES HERE: Use validated, cached fields for the selected body.
     // Keep the Sun's temperature labelled as a surface value, never a core measurement.
     @ViewBuilder private var facts: some View {
         fact(

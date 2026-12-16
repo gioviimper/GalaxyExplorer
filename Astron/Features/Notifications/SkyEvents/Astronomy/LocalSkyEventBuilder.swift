@@ -70,6 +70,7 @@ enum LocalSkyEventBuilder {
         _ fullMoons: [Date], transits: [IMCCEResponses.MoonTransit], observer: SkyObserver,
         calculationURL: URL, calendar: Calendar
     ) -> [SkyEvent] {
+        guard let moonSource = URL(string: "https://science.nasa.gov/moon/facts/") else { return [] }
         let sorted = fullMoons.sorted()
         return sorted.compactMap { phase in
             let isBlue = sorted.contains {
@@ -93,7 +94,7 @@ enum LocalSkyEventBuilder {
                     ? "The second full Moon in your local calendar month. Blue Moon is a calendar name; the Moon does not turn blue. The listed time is a local viewing opportunity."
                     : "The Moon is near its full phase and above your horizon during darkness. The listed time is a local viewing opportunity, not the exact full-phase instant.",
                 startsAt: date, endsAt: date.addingTimeInterval(3600),
-                sourceURL: URL(string: "https://science.nasa.gov/moon/facts/")!,
+                sourceURL: moonSource,
                 calculationURL: calculationURL,
                 kind: isBlue ? .blueMoon : .fullMoon, visibility: .locallyVerified)
         }

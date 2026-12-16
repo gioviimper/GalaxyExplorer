@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Fixed positions prevent stars from jumping between timeline snapshots.
 struct WidgetStarfield: View {
     var body: some View {
         GeometryReader { geometry in

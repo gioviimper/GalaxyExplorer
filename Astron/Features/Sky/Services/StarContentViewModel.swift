@@ -1,15 +1,17 @@
-import Combine
 import Foundation
+import Observation
 
+/// Track media and classification separately so one failed request does not hide the other.
 @MainActor
-final class StarContentViewModel: ObservableObject {
-    @Published private(set) var cards: [PlanetCardContent] = []
-    @Published private(set) var science: StarScience?
-    @Published private(set) var mediaLoading = false
-    @Published private(set) var scienceLoading = false
-    @Published private(set) var mediaMessage: String?
-    @Published private(set) var scienceMessage: String?
-    @Published private(set) var scienceFetchedAt: Date?
+@Observable
+final class StarContentViewModel {
+    private(set) var cards: [PlanetCardContent] = []
+    private(set) var science: StarScience?
+    private(set) var mediaLoading = false
+    private(set) var scienceLoading = false
+    private(set) var mediaMessage: String?
+    private(set) var scienceMessage: String?
+    private(set) var scienceFetchedAt: Date?
     private let service: StarContentService
 
     init(service: StarContentService = .shared) { self.service = service }
@@ -29,7 +31,8 @@ final class StarContentViewModel: ObservableObject {
             if cards.isEmpty { mediaMessage = "No matching NASA images are available for this star." }
         } catch {
             guard !Task.isCancelled else { return }
-            mediaMessage = cards.isEmpty
+            mediaMessage =
+                cards.isEmpty
                 ? "NASA content is unavailable. Pull down to try again."
                 : "NASA could not refresh this content. Pull down to try again."
         }
@@ -51,7 +54,8 @@ final class StarContentViewModel: ObservableObject {
             if science == nil { scienceMessage = "No matching SIMBAD classification is available." }
         } catch {
             guard !Task.isCancelled else { return }
-            scienceMessage = science == nil
+            scienceMessage =
+                science == nil
                 ? "Star data is unavailable. Pull down to try again."
                 : "SIMBAD could not refresh this data. Pull down to try again."
         }

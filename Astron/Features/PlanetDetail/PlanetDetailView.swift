@@ -3,34 +3,41 @@ import SwiftUI
 struct PlanetDetailView: View {
     // The selected configuration drives both the header and the shared 3D scene.
     let planet: Planet
+    let observation: String?
     @State private var information: PlanetInformation?
     @State private var selectedCardID: String?
     @State private var cardPresentationTask: Task<Void, Never>?
-    @StateObject private var content = PlanetContentViewModel()
+    @State private var content = PlanetContentViewModel()
     @State private var viewRequest: PlanetViewRequest?
     @AppStorage("hapticFeedbackEnabled") private var hapticsEnabled = true
 
-    init(planet: Planet = .mars) {
+    init(planet: Planet = .mars, observation: String? = nil) {
+        self.observation = observation
         self.planet = planet
     }
 
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
 
     // Loading belongs to SwiftUI; gesture and frame callbacks never fetch NASA data.
     var body: some View {
         GeometryReader { geometry in
             let division = DisplayDivision(in: geometry)
-            let sideBySide = division?.isVertical
+            let sideBySide =
+                division?.isVertical
                 ?? (geometry.size.width >= 620 && !typeSize.isAccessibilitySize)
             let spacing = division?.spacing ?? 0
-            let headerWidth: CGFloat? = sideBySide
+            let headerWidth: CGFloat? =
+                sideBySide
                 ? division?.firstPaneLength ?? min(320, geometry.size.width * 0.42)
                 : nil
-            let headerHeight = sideBySide
+            let headerHeight =
+                sideBySide
                 ? geometry.size.height
                 : division?.firstPaneLength ?? geometry.size.height * 0.5
-            // Keep the same SceneKit view when the window changes layout.
-            let layout = sideBySide
+            // Keep the same 3D view when the window changes layout.
+            let layout =
+                sideBySide
                 ? AnyLayout(HStackLayout(spacing: spacing))
                 : AnyLayout(VStackLayout(spacing: spacing))
 
@@ -82,7 +89,8 @@ struct PlanetDetailView: View {
         Planet3DView(
             planet: planet, cardContents: content.cards, selectedCardID: selectedCardID,
             hapticsEnabled: hapticsEnabled,
-            isInteractionEnabled: information == nil && cardPresentationTask == nil, request: viewRequest,
+            isInteractionEnabled: scenePhase == .active && information == nil && cardPresentationTask == nil,
+            request: viewRequest,
             onCardSelected: { selected in
                 cardPresentationTask?.cancel()
                 selectedCardID = selected.id
@@ -138,6 +146,10 @@ struct PlanetDetailView: View {
             Text(planet.name)
                 .font(.largeTitle.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
+            // Keep the map's selected time and lunar phase while exploring the globe.
+            if let observation {
+                Text(observation).font(.caption).foregroundStyle(.secondary)
+            }
             if content.isLoading {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -171,3 +183,5 @@ struct PlanetDetailView: View {
 #Preview("Sun - Accessibility Text") {
     PlanetDetailView(planet: .sun).environment(\.dynamicTypeSize, .accessibility3)
 }
+
+#Preview("Earth from orbit") { PlanetDetailView(planet: .earth) }

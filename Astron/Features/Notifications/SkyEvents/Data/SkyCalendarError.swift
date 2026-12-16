@@ -1,5 +1,6 @@
 import Foundation
 
+/// Distinguish unavailable services from responses that no longer match the expected schema.
 enum SkyCalendarError: LocalizedError {
     case changedFormat(String)
     case unavailable(String)

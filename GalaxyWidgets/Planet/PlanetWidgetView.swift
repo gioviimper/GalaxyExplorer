@@ -21,35 +21,6 @@ struct PlanetWidgetView: View {
         .containerBackground(for: .widget) { WidgetStarfield() }
     }
 
-    private var planet: some View {
-        GeometryReader { geometry in
-            let side = min(geometry.size.width, geometry.size.height)
-            let hasRings = entry.planet == .saturn
-            ZStack {
-                if hasRings {
-                    // Split the illustrative rings so the planet hides their far side.
-                    Ellipse().trim(from: 0.5, to: 1)
-                        .stroke(Color(red: 0.78, green: 0.72, blue: 0.58), lineWidth: side * 0.065)
-                        .frame(width: side * 0.88, height: side * 0.28)
-                        .rotationEffect(.degrees(-20))
-                }
-                Image(uiImage: PlanetWidgetArtwork.image(for: entry.planet))
-                    .resizable()
-                    .widgetAccentedRenderingMode(.fullColor)
-                    .scaledToFit()
-                    .frame(width: side * (hasRings ? 0.57 : 1), height: side * (hasRings ? 0.57 : 1))
-                if hasRings {
-                    Ellipse().trim(from: 0, to: 0.5)
-                        .stroke(Color(red: 0.78, green: 0.72, blue: 0.58), lineWidth: side * 0.065)
-                        .frame(width: side * 0.88, height: side * 0.28)
-                        .rotationEffect(.degrees(-20))
-                }
-            }
-            .frame(width: geometry.size.width, height: geometry.size.height)
-        }
-        .accessibilityHidden(true)
-    }
-
     private var smallWidget: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -58,7 +29,7 @@ struct PlanetWidgetView: View {
                 Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.orange)
                     .accessibilityHidden(true)
             }
-            planet.frame(maxWidth: .infinity, maxHeight: .infinity)
+            PlanetWidgetGlobe(entry: entry).frame(maxWidth: .infinity, maxHeight: .infinity)
             Text("Explore \(entry.planet.name)")
                 .font(.caption2)
                 .foregroundStyle(textColor.opacity(0.85))
@@ -66,12 +37,13 @@ struct PlanetWidgetView: View {
                 .minimumScaleFactor(0.8)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens Galaxy Explorer")
+        .accessibilityHint("Opens Astron")
     }
 
     private var mediumWidget: some View {
         HStack(spacing: 16) {
-            planet.frame(maxWidth: typeSize.isAccessibilitySize ? 72 : 110, maxHeight: .infinity)
+            PlanetWidgetGlobe(entry: entry).frame(
+                maxWidth: typeSize.isAccessibilitySize ? 72 : 110, maxHeight: .infinity)
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(entry.planet.name).font(.title2.weight(.semibold))
@@ -81,8 +53,8 @@ struct PlanetWidgetView: View {
                 }
                 // Larger text keeps the primary identity and action instead of squeezing every fact.
                 if !typeSize.isAccessibilitySize {
-                    fact("Gravity", entry.gravity)
-                    fact("Avg. temp.", entry.temperature)
+                    fact("Gravity", entry.planet.gravity)
+                    fact("Avg. temp.", entry.planet.temperature)
                 }
                 Text("Tap to explore")
                     .font(.caption2).foregroundStyle(textColor.opacity(0.85))
@@ -90,10 +62,10 @@ struct PlanetWidgetView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens Galaxy Explorer")
+        .accessibilityHint("Opens Astron")
     }
 
-    private func fact(_ label: String, _ value: String) -> some View {
+    private func fact(_ label: LocalizedStringKey, _ value: String) -> some View {
         HStack(spacing: 6) {
             Text(label).foregroundStyle(textColor.opacity(0.85))
             Spacer(minLength: 2)
